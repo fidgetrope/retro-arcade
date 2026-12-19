@@ -71,6 +71,7 @@
   function run(g) {
     A.clearInput();
     inst = g.make();
+    pad.classList.toggle('four', !!g.dpad4);
     menu.classList.add('hidden'); gameEl.classList.remove('hidden');
     fit(); last = performance.now(); raf = requestAnimationFrame(loop);
   }

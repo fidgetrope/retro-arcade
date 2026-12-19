@@ -44,8 +44,10 @@
   }
 
   // Input: held flags + one-shot "pressed" flags
-  const input = { left:false, right:false, fire:false, pressed:{ fire:false } };
-  const KEYS = { ArrowLeft:'left', a:'left', A:'left', ArrowRight:'right', d:'right', D:'right', ' ':'fire', ArrowUp:'fire', w:'fire', W:'fire', Enter:'fire', z:'fire', Z:'fire' };
+  const input = { left:false, right:false, up:false, down:false, fire:false, pressed:{ fire:false } };
+  const KEYS = { ArrowLeft:'left', a:'left', A:'left', ArrowRight:'right', d:'right', D:'right',
+    ArrowUp:'up', w:'up', W:'up', ArrowDown:'down', s:'down', S:'down',
+    ' ':'fire', Enter:'fire', z:'fire', Z:'fire', x:'fire', X:'fire' };
   function set(name, v) {
     if (name === 'fire' && v && !input.fire) input.pressed.fire = true;
     input[name] = v;
@@ -63,10 +65,10 @@
     el.addEventListener('lostpointercapture', off);
     el.addEventListener('contextmenu', e => e.preventDefault());
   }
-  bindButton('bl', 'left'); bindButton('br', 'right'); bindButton('bf', 'fire');
+  bindButton('bl', 'left'); bindButton('br', 'right'); bindButton('bf', 'fire'); bindButton('bu', 'up'); bindButton('bd', 'down');
   // tapping the screen = fire (title / game over)
   document.getElementById('cv').addEventListener('pointerdown', e => { e.preventDefault(); input.pressed.fire = true; });
-  function clearInput() { input.left = input.right = input.fire = false; input.pressed.fire = false; }
+  function clearInput() { input.left = input.right = input.up = input.down = input.fire = false; input.pressed.fire = false; }
 
   // Sound (tiny square-wave beeps)
   let actx = null, muted = localStorage.getItem('arcade.mute') === '1';

@@ -65,6 +65,10 @@ body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:9;
 #pad button{font:inherit;font-size:22px;color:var(--bg);border:0;padding:0;height:72px;touch-action:none}
 #bl,#br{flex:1;max-width:120px;background:var(--cyan)}
 #bf{flex:1.6;max-width:200px;background:var(--mag);letter-spacing:3px}
+#bu,#bd{display:none;flex:1;max-width:90px;background:var(--cyan)}
+#pad.four #bu,#pad.four #bd{display:block}
+#pad.four{gap:6px}
+#pad.four #bl,#pad.four #br{max-width:90px}
 #pad button.down{filter:brightness(1.5);transform:translateY(2px)}
 /* hide touch pad on devices with a real pointer + keyboard */
 @media (hover:hover) and (pointer:fine){#pad{display:none}}
