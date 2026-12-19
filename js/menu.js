@@ -7,7 +7,7 @@
   const stage = document.getElementById('stage'), pad = document.getElementById('pad');
 
   // Coming-soon placeholders (add a real game by pushing to Arcade.games from a new js file)
-  const SOON = ['ASTRO WARS', 'ASTEROIDS', 'BREAKOUT'];
+  const SOON = ['BREAKOUT'];
 
   function btn(cls, html, onclick, disabled) {
     const b = document.createElement('button');
@@ -77,7 +77,7 @@
       return;
     }
     inst = g.make();
-    pad.classList.toggle('four', !!g.dpad4); pad.classList.toggle('three', !!g.dpad3);
+    pad.classList.toggle('four', !!g.dpad4); pad.classList.toggle('three', !!g.dpad3); document.getElementById('bf').textContent = g.fireLabel || 'FIRE';
     gameEl.classList.remove('hidden');
     fit(); last = performance.now(); raf = requestAnimationFrame(loop);
   }

@@ -171,7 +171,7 @@
       A.text(ctx, 'LEVEL', px, 122, P.cyan); A.text(ctx, g.level, px, 132, P.white, 1);
       A.text(ctx, 'LINES', px, 148, P.cyan); A.text(ctx, g.lines, px, 158, P.white, 1);
       A.text(ctx, 'HI', px, 174, P.mag); A.text(ctx, Math.max(g.hi, g.score), px, 184, P.yel, 1);
-      A.text(ctx, 'LEFT RIGHT: MOVE', px, 204, P.green); A.text(ctx, 'DOWN: DROP', px, 214, P.green); A.text(ctx, 'FIRE: ROTATE', px, 224, P.green);
+      A.text(ctx, 'LEFT RIGHT: MOVE', px, 204, P.green); A.text(ctx, 'DOWN: DROP', px, 214, P.green); A.text(ctx, 'ROTATE: SPIN', px, 224, P.green);
 
       if (g.state === 'title') {
         ctx.fillStyle = 'rgba(0,0,16,.86)'; ctx.fillRect(BX, BY + 70, COLS * C - 1, 76);
@@ -194,5 +194,5 @@
     return { update, draw };
   }
 
-  A.games.push({ id:'blockdrop', lb:'block-drop', name:'BLOCK DROP', tag:'PUZZLE', dpad3:true, make });
+  A.games.push({ id:'blockdrop', lb:'block-drop', name:'BLOCK DROP', tag:'PUZZLE', dpad3:true, fireLabel:'ROTATE', make });
 })();
