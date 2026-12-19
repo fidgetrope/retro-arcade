@@ -22,7 +22,7 @@
     const lg = document.createElement('button');
     lg.className = 'gbtn league'; lg.type = 'button';
     lg.innerHTML = '<span>LEAGUE TABLE</span><small>ONLINE</small>';
-    lg.addEventListener('click', () => { const g = A.games.find(x => x.lb); if (g && window.League) League.show(g.lb, g.name + ' LEAGUE'); });
+    lg.addEventListener('click', showLeagueMenu);
     list.appendChild(lg);
     const sh = document.createElement('button');
     sh.className = 'gbtn share'; sh.type = 'button';
@@ -35,6 +35,20 @@
       b.innerHTML = `<span>${n}</span><small>SOON</small>`;
       list.appendChild(b);
     }
+  }
+
+  function showLeagueMenu() {
+    const ov = document.getElementById('lb');
+    const gs = A.games.filter(x => x.lb);
+    if (gs.length === 1) return League.show(gs[0].lb, gs[0].name + ' LEAGUE');
+    ov.innerHTML = '<div class="box"><h2>LEAGUE TABLE</h2><p>PICK A GAME</p><div id="lbpick"></div><button id="lbclose" type="button">CLOSE</button></div>';
+    ov.classList.remove('hidden');
+    for (const g of gs) {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'pick'; b.textContent = g.name;
+      b.onclick = () => League.show(g.lb, g.name + ' LEAGUE', 0, showLeagueMenu);
+      ov.querySelector('#lbpick').appendChild(b);
+    }
+    ov.querySelector('#lbclose').onclick = () => { ov.classList.add('hidden'); ov.innerHTML = ''; };
   }
 
   function showShare() {

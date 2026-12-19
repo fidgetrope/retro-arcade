@@ -38,6 +38,8 @@ body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:9;
 #lb .qr{display:block;width:min(70vw,260px);height:auto;margin:0 auto 12px;image-rendering:pixelated;border:6px solid #fff}
 #lb p{word-break:break-all;font-size:12px}
 
+#lb .pick{display:block;width:100%;margin:0 0 8px;background:var(--green);font-size:16px;letter-spacing:2px}
+
 /* league overlay */
 #lb{position:fixed;inset:0;z-index:20;background:rgba(0,0,16,.92);display:flex;align-items:center;justify-content:center;padding:12px}
 #lb.hidden{display:none}
