@@ -13,6 +13,14 @@
   ];
   const CHEF = ['..XXXX..','.XXXXXX.','..XXXX..','..X..X..','..XXXX..','.XXXXXX.','X.XXXX.X','..XXXX..','..X..X..','.XX..XX.'];
   const CAN  = ['.XXXXX.','XXXXXXX','X.XXX.X','XXXXXXX','X.XXX.X','.XXXXX.'];
+  // the five nasties from the original instructions: Tin Tin Can, Mike the Pike, Bernie Bolt, Terry Tack, Wally Washer
+  const NASTIES = [
+    ['.XXXXXX.','XXXXXXXX','X.XXXX.X','XXXXXXXX','X.XXXX.X','.XXXXXX.'],
+    ['X.......','XXX..XXX','XXXXXXXX','XXX..XXX','X.......'],
+    ['XXXXXXXX','.X.XX.X.','..XXXX..','..XXXX..','.X.XX.X.','XXXXXXXX'],
+    ['...XX...','...XX...','..XXXX..','.XXXXXX.','XXXXXXXX','...XX...'],
+    ['.XXXXXX.','XX....XX','X.XXXX.X','X.XXXX.X','XX....XX','.XXXXXX.']
+  ];
   const CAKE = ['....X....','...XXX...','..XXXXX..','.XXXXXXX.','XXXXXXXXX','X.X.X.X.X','XXXXXXXXX'];
   const POOF = ['X.X.X.X','.X.X.X.','X.XXX.X','.X.X.X.','X.X.X.X'];
 
@@ -32,6 +40,8 @@
     function newLevel(level) {
       g.level = level; g.need = recipe(level); g.have = [0, 0, 0, 0, 0]; g.spoil = 0;
       g.ings = TYPES.map((t, i) => ({ t:i, x:rnd(30, 190), y:rnd(TOP, 60), vx:rnd(-30, 30), vy:rnd(0, 10), wait:i * 1.2 }));
+      for (let n = 0; n < Math.min(level - 1, 4); n++)
+        g.ings.push({ nasty:true, n, x:rnd(30, 190), y:rnd(TOP, 60), vx:rnd(-30, 30), vy:rnd(0, 10), wait:(5 + n) * 1.5 });
       g.sacks = []; g.trash = []; g.trashT = 4; g.mon = null; g.parts = [];
       g.cx = 108; g.cy = 120; g.hitT = 0; g.inv = 1.5; g.face = [1, 0];
     }
@@ -49,6 +59,7 @@
     function respawn(i) { i.x = rnd(40, 180); i.y = TOP; i.vx = rnd(-40, 40); i.vy = 10; i.wait = 0; }
 
     function enterBowl(i) {
+      if (i.nasty) { g.spoil++; poof(i.x, 222, GREY, 'YUCK'); A.beep(110, .25, 'sawtooth', .06, -40); respawnLater(i); return false; }
       const t = i.t;
       if (g.have[t] < g.need[t]) { g.have[t]++; g.score += 50; poof(i.x, 222, TYPES[t].col, '50'); A.beep(700, .1, 'square', .06, 300); }
       else if (g.need[t] > 0 && g.spoil > 0) { g.spoil--; g.score += 10; poof(i.x, 222, TYPES[t].col, '10'); A.beep(500, .1, 'square', .05, 200); }
@@ -89,13 +100,16 @@
       } else {
         let dx = 0, dy = 0;
         if (inp.left) dx -= 1; if (inp.right) dx += 1; if (inp.up) dy -= 1; if (inp.down) dy += 1;
-        if (dx) g.face = [dx, 0]; else if (dy) g.face = [0, dy];
-        g.cx = Math.max(24, Math.min(W - 32, g.cx + dx * 62 * dt));
-        g.cy = Math.max(TOP, Math.min(BIN_TOP - 12, g.cy + dy * 62 * dt));
-        if ((inp.pressed.fire || inp.fire) && g.sacks.length < 2) {
-          const [fx, fy] = g.face;
-          g.sacks.push({ x:g.cx + 4 + fx * 5, y:g.cy + 5 + fy * 6, dx:fx, dy:fy, d:0 });
-          A.beep(850, .07, 'square', .05, -400);
+        g.mv = [dx, dy];
+        if (dx || dy) g.face = [dx, dy];                       // full 8-way movement and aim
+        const k = dx && dy ? .7071 : 1;
+        g.cx = Math.max(24, Math.min(W - 32, g.cx + dx * k * 62 * dt));
+        g.cy = Math.max(TOP, Math.min(FLOOR - 12, g.cy + dy * k * 62 * dt));
+        g.fireT = (g.fireT || 0) - dt;
+        if ((inp.pressed.fire || inp.fire) && g.sacks.length < 3 && g.fireT <= 0) {   // hold fire = continuous fire
+          const [fx, fy] = g.face, f = fx && fy ? .7071 : 1;
+          g.sacks.push({ x:g.cx + 4 + fx * 5, y:g.cy + 5 + fy * 6, dx:fx * f, dy:fy * f, d:0 });
+          g.fireT = .22; A.beep(850, .07, 'square', .05, -400);
         }
       }
       inp.pressed.fire = false;
@@ -107,7 +121,7 @@
         for (const i of g.ings) {
           if (i.wait > 0) continue;
           if (s.x >= i.x - 2 && s.x <= i.x + 10 && s.y >= i.y - 2 && s.y <= i.y + 10) {
-            i.vx += s.dx * 70; i.vy += s.dy * 70; s.dead = true; A.beep(300, .06, 'square', .05, 100); break;
+            i.vx += s.dx * 70; i.vy += s.dy * 70; i.daze = 3; s.dead = true;   // flour bomb dazes it A.beep(300, .06, 'square', .05, 100); break;
           }
         }
         if (s.dead) continue;
@@ -121,7 +135,9 @@
       for (const i of g.ings) {
         if (i.wait > 0) { i.wait -= dt; if (i.wait <= 0) { i.y = TOP; } continue; }
         i.vy += grav * dt;
-        const sp = Math.hypot(i.vx, i.vy); if (sp > vmax) { i.vx *= vmax / sp; i.vy *= vmax / sp; }
+        if (i.daze > 0) { i.daze -= dt; i.vx *= 1 - 0.8 * dt; }
+        const vm = i.daze > 0 ? vmax * .75 : vmax;
+        const sp = Math.hypot(i.vx, i.vy); if (sp > vm) { i.vx *= vm / sp; i.vy *= vm / sp; }
         i.x += i.vx * dt; i.y += i.vy * dt;
         if (i.x < 0) { i.x = 0; i.vx = Math.abs(i.vx); }
         if (i.x > W - 8) { i.x = W - 8; i.vx = -Math.abs(i.vx); }
@@ -131,8 +147,11 @@
         if (i.y + 8 >= 226 && cxm > BOWL_X0 + 2 && cxm < BOWL_X1 - 2) { if (enterBowl(i)) break; continue; }
         if (i.y + 8 >= FLOOR) { i.y = FLOOR - 8; i.vy = -Math.abs(i.vy) * .85; if (Math.abs(i.vy) < 12) i.vy = -12; }
         // touch chef
-        if (g.hitT <= 0 && g.inv <= 0 && i.x + 7 > g.cx + 1 && i.x < g.cx + 7 && i.y + 7 > g.cy + 1 && i.y < g.cy + 9) {
-          i.vx = (i.x < g.cx ? -1 : 1) * 60; i.vy = -40; loseLife(); break;
+        if (g.hitT <= 0 && i.x + 7 > g.cx + 1 && i.x < g.cx + 7 && i.y + 7 > g.cy + 1 && i.y < g.cy + 9) {
+          if (i.daze > 0) {                       // dazed: harmless, and Charlie can shove it along
+            const [mx, my] = g.mv || [0, 0];
+            if (mx || my) { i.vx = mx * 85; i.vy = my * 85 - (my === 0 ? 8 : 0); }
+          } else if (g.inv <= 0) { i.vx = (i.x < g.cx ? -1 : 1) * 60; i.vy = -40; loseLife(); break; }
         }
       }
 
@@ -201,7 +220,12 @@
         if (h > 5) { ctx.fillStyle = P.bg; ctx.fillRect(bx + 2, BIN_TOP - 3 - h + 2, 2, 2); ctx.fillRect(bx + 8, BIN_TOP - 3 - h + 2, 2, 2); }
       }
 
-      for (const i of g.ings) if (i.wait <= 0) A.sprite(ctx, TYPES[i.t].s, Math.round(i.x), Math.round(i.y), TYPES[i.t].col);
+      for (const i of g.ings) {
+        if (i.wait > 0) continue;
+        if (i.daze > 0 && ((g.t * 10) | 0) % 2) continue;                 // dazed ones flicker
+        if (i.nasty) A.sprite(ctx, NASTIES[i.n % 5], Math.round(i.x), Math.round(i.y), GREY);
+        else A.sprite(ctx, TYPES[i.t].s, Math.round(i.x), Math.round(i.y), TYPES[i.t].col);
+      }
       for (const t of g.trash) A.sprite(ctx, CAN, Math.round(t.x - 3), Math.round(t.y - 3), GREY);
       ctx.fillStyle = P.white;
       for (const s of g.sacks) ctx.fillRect(Math.round(s.x) - 1, Math.round(s.y) - 1, 3, 3);
@@ -224,11 +248,11 @@
         A.text(ctx, 'COOKIE', W / 2, 44, P.yel, 5, 'center');
         A.text(ctx, 'CHARLIE THE CHEF', W / 2, 78, P.mag, 1, 'center');
         A.text(ctx, 'THE INGREDIENTS HAVE ESCAPED!', W / 2, 92, P.white, 1, 'center');
-        A.text(ctx, 'SHOVE THEM INTO THE BOWL', W / 2, 108, P.cyan, 1, 'center');
-        A.text(ctx, 'NOT THE DUSTBINS. FIRE FLOUR', W / 2, 118, P.cyan, 1, 'center');
-        A.text(ctx, 'SACKS TO PUSH THEM ALONG.', W / 2, 128, P.cyan, 1, 'center');
-        A.text(ctx, 'DONT TOUCH THEM OR THE', W / 2, 144, P.green, 1, 'center');
-        A.text(ctx, 'RUBBISH. FOLLOW THE RECIPE!', W / 2, 154, P.green, 1, 'center');
+        A.text(ctx, 'DAZE THEM WITH FLOUR BOMBS', W / 2, 108, P.cyan, 1, 'center');
+        A.text(ctx, 'THEN KNOCK THEM IN THE BOWL.', W / 2, 118, P.cyan, 1, 'center');
+        A.text(ctx, 'BIN MONSTER EATS THE REST!', W / 2, 128, P.cyan, 1, 'center');
+        A.text(ctx, 'NASTIES AND RUBBISH IN THE', W / 2, 144, P.green, 1, 'center');
+        A.text(ctx, 'MIX = MORE NEEDED. HOLD FIRE.', W / 2, 154, P.green, 1, 'center');
         for (let t = 0; t < 5; t++) A.sprite(ctx, TYPES[t].s, 52 + t * 28, 172, TYPES[t].col);
         if (((g.t * 2) | 0) % 2 === 0) A.text(ctx, 'TAP OR PRESS FIRE', W / 2, 204, P.cyan, 1, 'center');
       }
@@ -241,6 +265,8 @@
     }
 
     fresh('title');
+    A.debug = A.debug || {};
+    A.debug.cookie = { state:() => g, level:n => newLevel(n) };   // for testing only
     return { update, draw };
   }
 
