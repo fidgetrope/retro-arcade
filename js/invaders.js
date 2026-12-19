@@ -219,6 +219,7 @@
       g.state = 'over'; g.t = 0;
       if (g.score >= g.hi && g.score > 0) A.hiSet(hiKey, g.score);
       A.hiSet(hiKey, Math.max(A.hiGet(hiKey), g.score));
+      if (g.score > 0 && window.League) setTimeout(() => League.show('space-invaders', 'SPACE INVADERS LEAGUE', g.score), 900);
     }
 
     function draw(ctx) {
@@ -285,5 +286,5 @@
     return { update, draw };
   }
 
-  A.games.push({ id:'invaders', name:'SPACE INVADERS', tag:'CLASSIC', make });
+  A.games.push({ id:'invaders', lb:'space-invaders', name:'SPACE INVADERS', tag:'CLASSIC', make });
 })();

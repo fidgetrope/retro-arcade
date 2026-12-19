@@ -50,8 +50,9 @@
     if (name === 'fire' && v && !input.fire) input.pressed.fire = true;
     input[name] = v;
   }
-  addEventListener('keydown', e => { const n = KEYS[e.key]; if (n) { set(n, true); e.preventDefault(); } });
-  addEventListener('keyup', e => { const n = KEYS[e.key]; if (n) { set(n, false); e.preventDefault(); } });
+  const typing = e => e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA');
+  addEventListener('keydown', e => { if (typing(e)) return; const n = KEYS[e.key]; if (n) { set(n, true); e.preventDefault(); } });
+  addEventListener('keyup', e => { if (typing(e)) return; const n = KEYS[e.key]; if (n) { set(n, false); e.preventDefault(); } });
   function bindButton(id, name) {
     const el = document.getElementById(id);
     const on = e => { e.preventDefault(); el.setPointerCapture && el.setPointerCapture(e.pointerId); el.classList.add('down'); set(name, true); };

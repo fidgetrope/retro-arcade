@@ -1,0 +1,61 @@
+// MERGED rules for the shared "fidgetrope-chess" Firebase project.
+// Firestore has ONE rules file per project and publishing replaces all of it, so the
+// chess block below MUST stay or chess "Play a friend" breaks.
+// Nothing deploys this automatically: paste it into Firebase console ->
+// Firestore Database -> Rules -> Publish. This copy is for version control.
+//
+// To add a leaderboard for a new game, add its id to the `game in [...]` list below and re-publish.
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---- Chess "Play a friend" (identical to the chess repo's firestore.rules) ----
+    match /games/{gameId} {
+      allow read: if request.auth != null;
+
+      allow create: if request.auth != null
+        && request.resource.data.moves == []
+        && gameId.matches('^[A-Z0-9]{6}$')
+        && (
+          (request.resource.data.players.white == request.auth.uid && request.resource.data.players.black == null)
+          ||
+          (request.resource.data.players.black == request.auth.uid && request.resource.data.players.white == null)
+        );
+
+      allow update: if request.auth != null
+        && (
+          (
+            (resource.data.players.white == null
+              && request.resource.data.players.white == request.auth.uid
+              && request.resource.data.players.black == resource.data.players.black)
+            ||
+            (resource.data.players.black == null
+              && request.resource.data.players.black == request.auth.uid
+              && request.resource.data.players.white == resource.data.players.white)
+          )
+          ||
+          ((request.auth.uid == resource.data.players.white || request.auth.uid == resource.data.players.black)
+            && request.resource.data.players == resource.data.players)
+        );
+
+      allow delete: if false;
+    }
+
+    // ---- Arcade leaderboards: anyone may read; a signed-in browser may add a sane score; nothing is editable ----
+    match /leaderboards/{game}/scores/{scoreId} {
+      allow read: if true;
+      allow create: if request.auth != null
+        && game in ['space-invaders']
+        && request.resource.data.keys().hasOnly(['name', 'score', 'uid', 'createdAt'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 1
+        && request.resource.data.name.size() <= 12
+        && request.resource.data.score is int
+        && request.resource.data.score >= 0
+        && request.resource.data.score <= 200000
+        && request.resource.data.createdAt == request.time;
+      allow update, delete: if false;
+    }
+  }
+}

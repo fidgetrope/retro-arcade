@@ -19,6 +19,11 @@
       b.addEventListener('click', () => run(g));
       list.appendChild(b);
     }
+    const lg = document.createElement('button');
+    lg.className = 'gbtn league'; lg.type = 'button';
+    lg.innerHTML = '<span>LEAGUE TABLE</span><small>ONLINE</small>';
+    lg.addEventListener('click', () => { const g = A.games.find(x => x.lb); if (g && window.League) League.show(g.lb, g.name + ' LEAGUE'); });
+    list.appendChild(lg);
     for (const n of SOON) {
       const b = document.createElement('button');
       b.className = 'gbtn soon'; b.type = 'button'; b.disabled = true;
