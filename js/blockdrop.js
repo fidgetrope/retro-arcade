@@ -106,17 +106,14 @@
       else { g.dasT -= dt; while (g.dasT <= 0) { move(dir); g.dasT += 0.055; } }
       pr.left = pr.right = false;
 
-      // UP rotates
-      if (pr.up) { pr.up = false; rotate(); }
+      // FIRE (or UP on a keyboard) rotates
+      if (pr.fire || pr.up) { pr.fire = pr.up = false; rotate(); }
 
-      // DOWN nudges one step (hold to keep nudging); FIRE drops: a tap is one step, holding speeds up the longer you press
+      // DOWN drops: a tap is one step, holding keeps it falling fast
       let steps = 0;
-      if (pr.down) { pr.down = false; steps++; g.downT = 0.18; }
-      else if (inp.down) { g.downT -= dt; while (g.downT <= 0) { steps++; g.downT += 0.08; } }
-      else g.downT = 0.18;
-      if (pr.fire) { pr.fire = false; steps++; g.fireH = 0; g.fireAcc = 0; }
-      else if (inp.fire) { g.fireH += dt; g.fireAcc += Math.min(34, 7 + g.fireH * 26) * dt; while (g.fireAcc >= 1) { steps++; g.fireAcc -= 1; } }
-      else { g.fireH = 0; g.fireAcc = 0; }
+      if (pr.down) { pr.down = false; steps++; g.downT = 0.14; }
+      else if (inp.down) { g.downT -= dt; while (g.downT <= 0) { steps++; g.downT += 0.045; } }
+      else g.downT = 0.14;
       for (let i = 0; i < steps && g.cur; i++) if (!stepDown()) break;
       if (!g.cur || g.clearing) return;
 
@@ -124,7 +121,7 @@
       const p = g.cur, grounded = !fits(p, p.m, p.x, p.y + 1);
       if (grounded) {
         g.lockT += dt;
-        if (g.lockT >= 0.4 || ((inp.down || inp.fire) && g.lockT >= 0.12)) lock();
+        if (g.lockT >= 0.4 || (inp.down && g.lockT >= 0.12)) lock();
       } else {
         g.fallT += dt;
         while (g.fallT >= interval()) { g.fallT -= interval(); if (fits(p, p.m, p.x, p.y + 1)) p.y++; else break; }
@@ -174,7 +171,7 @@
       A.text(ctx, 'LEVEL', px, 122, P.cyan); A.text(ctx, g.level, px, 132, P.white, 1);
       A.text(ctx, 'LINES', px, 148, P.cyan); A.text(ctx, g.lines, px, 158, P.white, 1);
       A.text(ctx, 'HI', px, 174, P.mag); A.text(ctx, Math.max(g.hi, g.score), px, 184, P.yel, 1);
-      A.text(ctx, 'UP: ROTATE', px, 198, P.green); A.text(ctx, 'DOWN: NUDGE', px, 208, P.green); A.text(ctx, 'FIRE: DROP', px, 218, P.green); A.text(ctx, 'HOLD FIRE: FASTER', px, 228, P.green);
+      A.text(ctx, 'LEFT RIGHT: MOVE', px, 204, P.green); A.text(ctx, 'DOWN: DROP', px, 214, P.green); A.text(ctx, 'FIRE: ROTATE', px, 224, P.green);
 
       if (g.state === 'title') {
         ctx.fillStyle = 'rgba(0,0,16,.86)'; ctx.fillRect(BX, BY + 70, COLS * C - 1, 76);
@@ -197,5 +194,5 @@
     return { update, draw };
   }
 
-  A.games.push({ id:'blockdrop', lb:'block-drop', name:'BLOCK DROP', tag:'PUZZLE', dpad4:true, make });
+  A.games.push({ id:'blockdrop', lb:'block-drop', name:'BLOCK DROP', tag:'PUZZLE', dpad3:true, make });
 })();

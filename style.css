@@ -91,9 +91,10 @@ body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:9;
 #bl,#br,#bu,#bd{flex:1;max-width:84px;background:var(--cyan)}
 #bf{flex:0 0 108px;margin-left:auto;background:var(--mag);letter-spacing:3px;font-size:18px}
 #bu,#bd{display:none;flex:1;max-width:90px;background:var(--cyan)}
-#pad.four #bu,#pad.four #bd{display:block}
-#pad.four{gap:6px}
+#pad.four #bu,#pad.four #bd,#pad.three #bd{display:block}
+#pad.four,#pad.three{gap:6px}
 #pad.four #bl,#pad.four #br,#pad.four #bu,#pad.four #bd{max-width:64px}
+#pad.three #bl,#pad.three #br,#pad.three #bd{max-width:80px}
 #pad button.down{filter:brightness(1.5);transform:translateY(2px)}
 /* hide touch pad on devices with a real pointer + keyboard */
 @media (hover:hover) and (pointer:fine){#pad{display:none}}

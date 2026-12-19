@@ -77,7 +77,7 @@
       return;
     }
     inst = g.make();
-    pad.classList.toggle('four', !!g.dpad4);
+    pad.classList.toggle('four', !!g.dpad4); pad.classList.toggle('three', !!g.dpad3);
     gameEl.classList.remove('hidden');
     fit(); last = performance.now(); raf = requestAnimationFrame(loop);
   }
