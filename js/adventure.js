@@ -1,10 +1,14 @@
-// THE LITTLE BURGLAR - an original tap-to-play text adventure in the spirit of 80s quest games.
+// THE BOBBIT - an original tap-to-play text adventure in the spirit of 80s quest games.
 // Own story, characters and text. Registers a DOM-based game with the arcade menu.
 (() => {
   const A = Arcade;
 
   function mount(el) {
-    const S = { loc:'burrow', inv:[], f:{}, score:0, moves:0, over:false, log:[], riddle:false };
+    const KEY = 'arcade.bobbit.save';
+    let S = { loc:'burrow', inv:[], f:{}, score:0, moves:0, over:false, log:[], riddle:false };
+    let resumed = false;
+    try { const sv = JSON.parse(localStorage.getItem(KEY) || 'null'); if (sv && sv.loc && !sv.over) { S = sv; resumed = true; } } catch (e) {}
+    const persist = () => { try { if (S.over) localStorage.removeItem(KEY); else localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
     const has = i => S.inv.includes(i);
     const give = i => { if (!has(i)) S.inv.push(i); };
     const take = i => { S.inv = S.inv.filter(x => x !== i); };
@@ -262,12 +266,13 @@
         <div id="advtext"></div>
         <div class="advinv">CARRYING: ${S.inv.length ? S.inv.join(', ').toUpperCase() : 'NOTHING'}</div>
         <div id="advbtns"></div>`;
+      persist();
       paint(el.querySelector('#advpic'));
       const t = el.querySelector('#advtext'), bx = el.querySelector('#advbtns');
       t.innerHTML = S.log.map(x => `<p>${x.replace(/</g, '&lt;')}</p>`).join('');
       t.scrollTop = t.scrollHeight;
       if (S.over) {
-        if (window.League && S.score > 0) bx.appendChild(btn('SAVE TO LEAGUE', () => League.show('little-burglar', 'LITTLE BURGLAR LEAGUE', S.score), 'hi'));
+        if (window.League && S.score > 0) bx.appendChild(btn('SAVE TO LEAGUE', () => League.show('little-burglar', 'THE BOBBIT LEAGUE', S.score), 'hi'));
         bx.appendChild(btn('PLAY AGAIN', () => { el.innerHTML = ''; mount(el); }));
         return;
       }
@@ -287,12 +292,22 @@
       }
       for (const a of r.acts()) if (a) bx.appendChild(btn(a[0], () => act(a[1]), 'act'));
       bx.appendChild(btn('LOOK', () => { S.log = [r.desc()]; render(); }, 'look'));
+      let sure = false;
+      const nb = btn('NEW GAME', () => {
+        if (!sure) { sure = true; nb.textContent = 'SURE? TAP AGAIN'; return; }
+        try { localStorage.removeItem(KEY); } catch (e) {}
+        el.innerHTML = ''; mount(el);
+      }, 'look');
+      bx.appendChild(nb);
     }
 
-    say(ROOMS.burrow.desc());
-    say('Quest: help Old Wendle by taking back the dragon\'s stolen treasure. Tap buttons to play.');
+    if (resumed) { S.log = ['Welcome back! Your adventure was saved.', ROOMS[S.loc].desc()]; }
+    else {
+      say(ROOMS.burrow.desc());
+      say('Quest: help Old Wendle by taking back the dragon\'s stolen treasure. Tap buttons to play. Your progress is saved automatically.');
+    }
     render();
   }
 
-  A.games.push({ id:'burglar', lb:'little-burglar', name:'THE LITTLE BURGLAR', tag:'TEXT QUEST', group:'ADVENTURE', dom:true, mount });
+  A.games.push({ id:'burglar', lb:'little-burglar', name:'THE BOBBIT', tag:'TEXT QUEST', group:'ADVENTURE', dom:true, mount });
 })();
