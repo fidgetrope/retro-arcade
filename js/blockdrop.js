@@ -51,7 +51,14 @@
     }
     function start() { fresh('play'); spawn(); }
 
-    const interval = () => Math.max(0.06, 0.82 - (g.level - 1) * 0.07);
+    // speed creeps up a little with every level; points needed for the next level: 500, 1500, 3000, 5000, 7500...
+    const interval = () => Math.max(0.07, 0.8 * Math.pow(0.88, g.level - 1));
+    const need = l => 250 * l * (l + 1);
+    function checkLevel() {
+      let up = false;
+      while (g.score >= need(g.level)) { g.level++; up = true; }
+      if (up) A.beep(1000, 0.2, 'square', 0.07, 300);
+    }
     function nudge() { if (g.lockT > 0 && g.lockResets < 12) { g.lockT = 0; g.lockResets++; } }
     function move(dx) { const p = g.cur; if (fits(p, p.m, p.x + dx, p.y)) { p.x += dx; nudge(); A.beep(300, 0.02, 'square', 0.03); return true; } return false; }
     function rotate() {
@@ -77,14 +84,13 @@
       g.board = g.board.filter((_, y) => !g.clearing.rows.includes(y));
       while (g.board.length < ROWS) g.board.unshift(Array(COLS).fill(0));
       g.score += LINE_PTS[n] * g.level; g.lines += n;
-      const lvl = 1 + ((g.lines / 10) | 0);
-      if (lvl > g.level) { g.level = lvl; A.beep(1000, 0.2, 'square', 0.07, 300); }
+      checkLevel();
       g.clearing = null; spawn();
     }
     // one step down by the player's hand; a grounded piece locks at once
     function stepDown() {
       const p = g.cur;
-      if (fits(p, p.m, p.x, p.y + 1)) { p.y++; g.score += 1; g.fallT = 0; A.beep(200, 0.015, 'square', 0.02); return true; }
+      if (fits(p, p.m, p.x, p.y + 1)) { p.y++; g.score += 1; checkLevel(); g.fallT = 0; A.beep(200, 0.015, 'square', 0.02); return true; }
       lock(); return false;
     }
 
@@ -169,7 +175,7 @@
       for (let r = 0; r < nm.length; r++) for (let c = 0; c < nm.length; c++) if (nm[r][c]) cell(ctx, px + off + c * C, 44 + r * C - (nm.length === 4 ? 6 : 0) + (nm.length === 2 ? 4 : 0), COL[g.next]);
       A.text(ctx, 'SCORE', px, 96, P.cyan); A.text(ctx, g.score, px, 106, P.white, 1);
       A.text(ctx, 'LEVEL', px, 122, P.cyan); A.text(ctx, g.level, px, 132, P.white, 1);
-      A.text(ctx, 'LINES', px, 148, P.cyan); A.text(ctx, g.lines, px, 158, P.white, 1);
+      A.text(ctx, 'NEXT LEVEL', px, 148, P.cyan); A.text(ctx, need(g.level) - g.score, px, 158, P.white, 1);
       A.text(ctx, 'HI', px, 174, P.mag); A.text(ctx, Math.max(g.hi, g.score), px, 184, P.yel, 1);
       A.text(ctx, 'LEFT RIGHT: MOVE', px, 204, P.green); A.text(ctx, 'DOWN: DROP', px, 214, P.green); A.text(ctx, 'ROTATE: SPIN', px, 224, P.green);
 
