@@ -24,12 +24,28 @@
     lg.innerHTML = '<span>LEAGUE TABLE</span><small>ONLINE</small>';
     lg.addEventListener('click', () => { const g = A.games.find(x => x.lb); if (g && window.League) League.show(g.lb, g.name + ' LEAGUE'); });
     list.appendChild(lg);
+    const sh = document.createElement('button');
+    sh.className = 'gbtn share'; sh.type = 'button';
+    sh.innerHTML = '<span>SHARE / QR CODE</span><small>SCAN</small>';
+    sh.addEventListener('click', showShare);
+    list.appendChild(sh);
     for (const n of SOON) {
       const b = document.createElement('button');
       b.className = 'gbtn soon'; b.type = 'button'; b.disabled = true;
       b.innerHTML = `<span>${n}</span><small>SOON</small>`;
       list.appendChild(b);
     }
+  }
+
+  function showShare() {
+    const ov = document.getElementById('lb');
+    const url = 'https://fidgetrope.github.io/retro-arcade/';
+    ov.innerHTML = `<div class="box"><h2>SCAN TO PLAY</h2>
+      <img class="qr" src="qr.svg" alt="QR code for ${url}">
+      <p>${url.replace('https://', '')}</p>
+      <button id="lbclose" type="button">CLOSE</button></div>`;
+    ov.classList.remove('hidden');
+    ov.querySelector('#lbclose').onclick = () => { ov.classList.add('hidden'); ov.innerHTML = ''; };
   }
 
   let raf = 0, inst = null, last = 0;
