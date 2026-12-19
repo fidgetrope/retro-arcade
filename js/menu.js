@@ -1,40 +1,41 @@
-// Menu + game loop runner.
+// Menu + game runner (canvas games and DOM games).
 (() => {
   const A = Arcade;
-  const menu = document.getElementById('menu'), gameEl = document.getElementById('game');
-  const list = document.getElementById('games');
+  const menu = document.getElementById('menu'), gameEl = document.getElementById('game'), adv = document.getElementById('adv');
+  const advBox = document.getElementById('advbox'), list = document.getElementById('games');
   const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
   const stage = document.getElementById('stage'), pad = document.getElementById('pad');
 
   // Coming-soon placeholders (add a real game by pushing to Arcade.games from a new js file)
   const SOON = ['ASTRO WARS', 'ASTEROIDS', 'BREAKOUT'];
 
+  function btn(cls, html, onclick, disabled) {
+    const b = document.createElement('button');
+    b.className = cls; b.type = 'button'; b.innerHTML = html;
+    if (disabled) b.disabled = true; else b.addEventListener('click', onclick);
+    return b;
+  }
+  const heading = t => { const h = document.createElement('p'); h.className = 'grp'; h.textContent = t; return h; };
+
   function buildMenu() {
     list.innerHTML = '';
-    for (const g of A.games) {
-      const b = document.createElement('button');
-      b.className = 'gbtn'; b.type = 'button';
-      const hi = A.hiGet(g.id);
-      b.innerHTML = `<span>${g.name}</span><small>${hi ? 'HI ' + hi : g.tag}</small>`;
-      b.addEventListener('click', () => run(g));
-      list.appendChild(b);
+    // 1) league table at the top
+    list.appendChild(btn('gbtn league', '<span>&#9733; LEAGUE TABLE</span><small>ONLINE</small>', showLeagueMenu));
+    // 2) games, grouped
+    const groups = {};
+    for (const g of A.games) (groups[g.group || 'ARCADE'] = groups[g.group || 'ARCADE'] || []).push(g);
+    for (const name of Object.keys(groups)) {
+      list.appendChild(heading('- ' + name + ' -'));
+      for (const g of groups[name]) {
+        const hi = A.hiGet(g.id);
+        list.appendChild(btn('gbtn', `<span>${g.name}</span><small>${hi ? 'HI ' + hi : g.tag}</small>`, () => run(g)));
+      }
     }
-    const lg = document.createElement('button');
-    lg.className = 'gbtn league'; lg.type = 'button';
-    lg.innerHTML = '<span>LEAGUE TABLE</span><small>ONLINE</small>';
-    lg.addEventListener('click', showLeagueMenu);
-    list.appendChild(lg);
-    const sh = document.createElement('button');
-    sh.className = 'gbtn share'; sh.type = 'button';
-    sh.innerHTML = '<span>SHARE / QR CODE</span><small>SCAN</small>';
-    sh.addEventListener('click', showShare);
-    list.appendChild(sh);
-    for (const n of SOON) {
-      const b = document.createElement('button');
-      b.className = 'gbtn soon'; b.type = 'button'; b.disabled = true;
-      b.innerHTML = `<span>${n}</span><small>SOON</small>`;
-      list.appendChild(b);
-    }
+    list.appendChild(heading('- COMING SOON -'));
+    for (const n of SOON) list.appendChild(btn('gbtn soon', `<span>${n}</span><small>SOON</small>`, null, true));
+    // 3) share, kept separate at the bottom
+    list.appendChild(heading('- SHARE -'));
+    list.appendChild(btn('gbtn share', '<span>SHARE / QR CODE</span><small>SCAN</small>', showShare));
   }
 
   function showLeagueMenu() {
@@ -62,7 +63,7 @@
     ov.querySelector('#lbclose').onclick = () => { ov.classList.add('hidden'); ov.innerHTML = ''; };
   }
 
-  let raf = 0, inst = null, last = 0;
+  let raf = 0, inst = null, last = 0, domGame = null;
   function loop(t) {
     raf = requestAnimationFrame(loop);
     const dt = Math.min(0.05, (t - last) / 1000 || 0); last = t;
@@ -70,17 +71,25 @@
   }
   function run(g) {
     A.clearInput();
+    menu.classList.add('hidden');
+    if (g.dom) {                       // text adventure etc.
+      domGame = g; advBox.innerHTML = ''; adv.classList.remove('hidden'); g.mount(advBox);
+      return;
+    }
     inst = g.make();
     pad.classList.toggle('four', !!g.dpad4);
-    menu.classList.add('hidden'); gameEl.classList.remove('hidden');
+    gameEl.classList.remove('hidden');
     fit(); last = performance.now(); raf = requestAnimationFrame(loop);
   }
   function quit() {
     cancelAnimationFrame(raf); inst = null; A.clearInput();
-    gameEl.classList.add('hidden'); menu.classList.remove('hidden'); buildMenu();
+    if (domGame) { domGame.unmount && domGame.unmount(); domGame = null; }
+    gameEl.classList.add('hidden'); adv.classList.add('hidden'); advBox.innerHTML = '';
+    menu.classList.remove('hidden'); buildMenu();
   }
   document.getElementById('quit').addEventListener('click', quit);
-  addEventListener('keydown', e => { if (e.key === 'Escape' && inst) quit(); });
+  document.getElementById('advquit').addEventListener('click', quit);
+  addEventListener('keydown', e => { if (e.key === 'Escape' && (inst || domGame)) quit(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) A.clearInput(); });
 
   // scale canvas to fit, integer scale when possible for crisp pixels
@@ -92,9 +101,9 @@
   }
   addEventListener('resize', fit); addEventListener('orientationchange', () => setTimeout(fit, 150));
 
-  // stop pinch/double-tap zoom & scrolling gestures
+  // stop pinch/double-tap zoom, and page scrolling except in the areas that need it
   document.addEventListener('gesturestart', e => e.preventDefault());
-  document.addEventListener('touchmove', e => e.preventDefault(), { passive:false });
+  document.addEventListener('touchmove', e => { if (!e.target.closest('#menu, #advtext, #lb')) e.preventDefault(); }, { passive:false });
 
   buildMenu();
 })();
