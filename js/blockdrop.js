@@ -17,7 +17,7 @@
   const LINE_PTS = [0, 40, 100, 300, 1200];
 
   function make() {
-    let g, bag = [], prevUp = false;
+    let g, bag = [];
 
     function nextType() {
       if (!bag.length) { bag = [0, 1, 2, 3, 4, 5, 6]; for (let i = 6; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [bag[i], bag[j]] = [bag[j], bag[i]]; } }
@@ -37,7 +37,7 @@
       const hi = g ? g.hi : A.hiGet('blockdrop');
       bag = [];
       g = { state, t: 0, hi, board: Array.from({ length: ROWS }, () => Array(COLS).fill(0)), score: 0, lines: 0, level: 1,
-            cur: null, next: nextType(), fallT: 0, lockT: 0, lockResets: 0, dasT: 0, dasDir: 0, clearing: null, flash: 0 };
+            cur: null, next: nextType(), fallT: 0, downT: 0.18, fireH: 0, fireAcc: 0, lockT: 0, lockResets: 0, dasT: 0, dasDir: 0, clearing: null, flash: 0 };
     }
     function spawn() {
       g.cur = piece(g.next); g.next = nextType(); g.fallT = 0; g.lockT = 0; g.lockResets = 0;
@@ -81,42 +81,53 @@
       if (lvl > g.level) { g.level = lvl; A.beep(1000, 0.2, 'square', 0.07, 300); }
       g.clearing = null; spawn();
     }
-    function hardDrop() {
-      const p = g.cur; let n = 0;
-      while (fits(p, p.m, p.x, p.y + 1)) { p.y++; n++; }
-      g.score += 2 * n; lock();
+    // one step down by the player's hand; a grounded piece locks at once
+    function stepDown() {
+      const p = g.cur;
+      if (fits(p, p.m, p.x, p.y + 1)) { p.y++; g.score += 1; g.fallT = 0; A.beep(200, 0.015, 'square', 0.02); return true; }
+      lock(); return false;
     }
 
     function update(dt) {
       dt = Math.min(dt, 0.05);
-      const inp = A.input; g.t += dt;
-      const upEdge = inp.up && !prevUp; prevUp = inp.up;
+      const inp = A.input, pr = inp.pressed; g.t += dt;
       if (g.state !== 'play') {
-        if (g.state === 'over' && g.t < 1) { inp.pressed.fire = false; return; }
-        if (inp.pressed.fire || upEdge) { inp.pressed.fire = false; start(); }
+        if (g.state === 'over' && g.t < 1) { pr.fire = pr.up = false; return; }
+        if (pr.fire || pr.up) { pr.fire = pr.up = pr.down = false; start(); }
         return;
       }
-      if (g.clearing) { g.clearing.t -= dt; if (g.clearing.t <= 0) finishClear(); inp.pressed.fire = false; return; }
-      const p = g.cur; if (!p) return;
+      if (g.clearing) { g.clearing.t -= dt; if (g.clearing.t <= 0) finishClear(); pr.fire = pr.up = pr.down = false; return; }
+      if (!g.cur) return;
 
-      // sideways with auto-repeat
+      // LEFT / RIGHT move (hold to repeat)
       const dir = (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
       if (dir === 0) { g.dasDir = 0; g.dasT = 0; }
       else if (dir !== g.dasDir) { g.dasDir = dir; g.dasT = 0.17; move(dir); }
       else { g.dasT -= dt; while (g.dasT <= 0) { move(dir); g.dasT += 0.055; } }
+      pr.left = pr.right = false;
 
-      if (inp.pressed.fire) { inp.pressed.fire = false; rotate(); }
-      if (upEdge) { hardDrop(); return; }
+      // UP rotates
+      if (pr.up) { pr.up = false; rotate(); }
 
-      // gravity / soft drop / lock delay
-      const grounded = !fits(p, p.m, p.x, p.y + 1);
+      // DOWN nudges one step (hold to keep nudging); FIRE drops: a tap is one step, holding speeds up the longer you press
+      let steps = 0;
+      if (pr.down) { pr.down = false; steps++; g.downT = 0.18; }
+      else if (inp.down) { g.downT -= dt; while (g.downT <= 0) { steps++; g.downT += 0.08; } }
+      else g.downT = 0.18;
+      if (pr.fire) { pr.fire = false; steps++; g.fireH = 0; g.fireAcc = 0; }
+      else if (inp.fire) { g.fireH += dt; g.fireAcc += Math.min(34, 7 + g.fireH * 26) * dt; while (g.fireAcc >= 1) { steps++; g.fireAcc -= 1; } }
+      else { g.fireH = 0; g.fireAcc = 0; }
+      for (let i = 0; i < steps && g.cur; i++) if (!stepDown()) break;
+      if (!g.cur || g.clearing) return;
+
+      // gravity / lock delay
+      const p = g.cur, grounded = !fits(p, p.m, p.x, p.y + 1);
       if (grounded) {
         g.lockT += dt;
-        if (g.lockT >= 0.4 || (inp.down && g.lockT >= 0.12)) lock();
+        if (g.lockT >= 0.4 || ((inp.down || inp.fire) && g.lockT >= 0.12)) lock();
       } else {
         g.fallT += dt;
-        const iv = inp.down ? Math.min(0.045, interval()) : interval();
-        while (g.fallT >= iv) { g.fallT -= iv; if (fits(p, p.m, p.x, p.y + 1)) { p.y++; if (inp.down) g.score += 1; } else break; }
+        while (g.fallT >= interval()) { g.fallT -= interval(); if (fits(p, p.m, p.x, p.y + 1)) p.y++; else break; }
       }
     }
 
@@ -163,7 +174,7 @@
       A.text(ctx, 'LEVEL', px, 122, P.cyan); A.text(ctx, g.level, px, 132, P.white, 1);
       A.text(ctx, 'LINES', px, 148, P.cyan); A.text(ctx, g.lines, px, 158, P.white, 1);
       A.text(ctx, 'HI', px, 174, P.mag); A.text(ctx, Math.max(g.hi, g.score), px, 184, P.yel, 1);
-      A.text(ctx, 'FIRE: ROTATE', px, 204, P.green); A.text(ctx, 'DOWN: SOFT', px, 214, P.green); A.text(ctx, 'UP: DROP', px, 224, P.green);
+      A.text(ctx, 'UP: ROTATE', px, 198, P.green); A.text(ctx, 'DOWN: NUDGE', px, 208, P.green); A.text(ctx, 'FIRE: DROP', px, 218, P.green); A.text(ctx, 'HOLD FIRE: FASTER', px, 228, P.green);
 
       if (g.state === 'title') {
         ctx.fillStyle = 'rgba(0,0,16,.86)'; ctx.fillRect(BX, BY + 70, COLS * C - 1, 76);

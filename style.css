@@ -69,8 +69,12 @@ body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:9;
 #advtext{flex:1;min-height:0;overflow-y:auto;touch-action:pan-y;font-size:16px;line-height:1.5;color:var(--green)}
 #advtext p{margin:0 0 10px}
 .advinv{color:var(--cyan);font-size:12px;letter-spacing:1px}
-#advbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-#advbtns button{font:inherit;font-size:14px;letter-spacing:1px;color:var(--bg);background:var(--green);border:0;padding:14px 6px;min-height:48px}
+#advbtns{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+#advbtns.two{grid-template-columns:1fr 1fr;gap:8px}
+#advbtns button{font:inherit;font-size:13px;letter-spacing:1px;color:var(--bg);background:var(--green);border:0;padding:10px 4px;min-height:44px}
+#advbtns.two button{font-size:14px;min-height:48px}
+#advbtns button.vb{background:var(--dim);color:var(--cyan)}
+#advtext .pr{color:var(--yel)}
 #advbtns button.act{background:var(--mag)}
 #advbtns button.look{background:var(--dim);color:var(--cyan)}
 #advbtns button.hi{background:var(--yel)}
@@ -84,12 +88,12 @@ body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:9;
 #cv{image-rendering:pixelated;image-rendering:crisp-edges;background:var(--bg);border:2px solid var(--dim)}
 #pad{width:100%;display:flex;gap:10px;padding:10px 12px 16px;justify-content:center}
 #pad button{font:inherit;font-size:22px;color:var(--bg);border:0;padding:0;height:72px;touch-action:none}
-#bl,#br{flex:1;max-width:120px;background:var(--cyan)}
-#bf{flex:1.6;max-width:200px;background:var(--mag);letter-spacing:3px}
+#bl,#br,#bu,#bd{flex:1;max-width:84px;background:var(--cyan)}
+#bf{flex:0 0 108px;margin-left:auto;background:var(--mag);letter-spacing:3px;font-size:18px}
 #bu,#bd{display:none;flex:1;max-width:90px;background:var(--cyan)}
 #pad.four #bu,#pad.four #bd{display:block}
 #pad.four{gap:6px}
-#pad.four #bl,#pad.four #br{max-width:90px}
+#pad.four #bl,#pad.four #br,#pad.four #bu,#pad.four #bd{max-width:64px}
 #pad button.down{filter:brightness(1.5);transform:translateY(2px)}
 /* hide touch pad on devices with a real pointer + keyboard */
 @media (hover:hover) and (pointer:fine){#pad{display:none}}
