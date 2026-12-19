@@ -7,7 +7,7 @@
   const stage = document.getElementById('stage'), pad = document.getElementById('pad');
 
   // Coming-soon placeholders (add a real game by pushing to Arcade.games from a new js file)
-  const SOON = ['BREAKOUT'];
+  const SOON = [];
 
   function btn(cls, html, onclick, disabled) {
     const b = document.createElement('button');
@@ -31,7 +31,7 @@
         list.appendChild(btn('gbtn', `<span>${g.name}</span><small>${hi ? 'HI ' + hi : g.tag}</small>`, () => run(g)));
       }
     }
-    list.appendChild(heading('- COMING SOON -'));
+    if (SOON.length) list.appendChild(heading('- COMING SOON -'));
     for (const n of SOON) list.appendChild(btn('gbtn soon', `<span>${n}</span><small>SOON</small>`, null, true));
     // 3) share, kept separate at the bottom
     list.appendChild(heading('- SHARE -'));

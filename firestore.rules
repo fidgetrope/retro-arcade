@@ -45,7 +45,7 @@ service cloud.firestore {
     match /leaderboards/{game}/scores/{scoreId} {
       allow read: if true;
       allow create: if request.auth != null
-        && game in ['space-invaders', 'cookie', 'little-burglar', 'block-drop', 'asteroids', 'astro-wars']
+        && game in ['space-invaders', 'cookie', 'little-burglar', 'block-drop', 'asteroids', 'astro-wars', 'breakout']
         && request.resource.data.keys().hasOnly(['name', 'score', 'uid', 'createdAt'])
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.name is string
