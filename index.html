@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#000010">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>RETRO ARCADE</title>
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
 
@@ -22,10 +22,12 @@
 <section id="game" class="screen hidden">
   <header>
     <button id="quit" type="button">&lt; MENU</button>
+    <button id="ctl" type="button" class="hidden">PAD</button>
     <button id="mute" type="button">SND ON</button>
   </header>
   <div id="stage"><canvas id="cv" width="224" height="256"></canvas></div>
   <footer id="pad">
+    <div id="stick"><div id="knob"></div></div>
     <button id="bl" type="button" aria-label="Left">&#9664;</button>
     <button id="bu" type="button" aria-label="Up">&#9650;</button>
     <button id="bd" type="button" aria-label="Down">&#9660;</button>
@@ -43,15 +45,15 @@
 <!-- LEAGUE TABLE OVERLAY -->
 <div id="lb" class="hidden"></div>
 
-<script src="js/arcade.js?v=4"></script>
-<script src="js/leaderboard.js?v=4"></script>
-<script src="js/invaders.js?v=4"></script>
-<script src="js/cookie.js?v=4"></script>
-<script src="js/asteroids.js?v=4"></script>
-<script src="js/astrowars.js?v=4"></script>
-<script src="js/breakout.js?v=4"></script>
-<script src="js/blockdrop.js?v=4"></script>
-<script src="js/adventure.js?v=4"></script>
-<script src="js/menu.js?v=4"></script>
+<script src="js/arcade.js?v=5"></script>
+<script src="js/leaderboard.js?v=5"></script>
+<script src="js/invaders.js?v=5"></script>
+<script src="js/cookie.js?v=5"></script>
+<script src="js/asteroids.js?v=5"></script>
+<script src="js/astrowars.js?v=5"></script>
+<script src="js/breakout.js?v=5"></script>
+<script src="js/blockdrop.js?v=5"></script>
+<script src="js/adventure.js?v=5"></script>
+<script src="js/menu.js?v=5"></script>
 </body>
 </html>

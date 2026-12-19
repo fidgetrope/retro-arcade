@@ -332,5 +332,5 @@
     return { update, draw };
   }
 
-  A.games.push({ id:'cookie', lb:'cookie', name:'COOKIE', tag:'NEW', dpad4:true, make });
+  A.games.push({ id:'cookie', lb:'cookie', name:'COOKIE', tag:'NEW', dpad4:true, joy:true, make });
 })();

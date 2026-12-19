@@ -63,6 +63,13 @@
     ov.querySelector('#lbclose').onclick = () => { ov.classList.add('hidden'); ov.innerHTML = ''; };
   }
 
+  // control style for games that offer a joystick (remembered): PAD = arrow buttons, STICK = round thumb stick
+  const ctl = document.getElementById('ctl');
+  let cur = null;
+  const useStick = () => !!(cur && cur.joy) && localStorage.getItem('arcade.ctl') === 'stick';
+  function applyCtl() { pad.classList.toggle('joy', useStick()); ctl.textContent = useStick() ? 'STICK' : 'PAD'; A.clearInput(); fit(); }
+  ctl.addEventListener('click', () => { localStorage.setItem('arcade.ctl', useStick() ? 'pad' : 'stick'); applyCtl(); });
+
   let raf = 0, inst = null, last = 0, domGame = null;
   function loop(t) {
     raf = requestAnimationFrame(loop);
@@ -78,6 +85,7 @@
     }
     inst = g.make();
     pad.classList.toggle('four', !!g.dpad4); pad.classList.toggle('three', !!g.dpad3); document.getElementById('bf').textContent = g.fireLabel || 'FIRE';
+    cur = g; A.joy.down = g.joyDown || .35; ctl.classList.toggle('hidden', !g.joy); applyCtl();
     gameEl.classList.remove('hidden');
     fit(); last = performance.now(); raf = requestAnimationFrame(loop);
   }

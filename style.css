@@ -95,6 +95,12 @@ body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:9;
 #pad.four,#pad.three{gap:6px}
 #pad.four #bl,#pad.four #br,#pad.four #bu,#pad.four #bd{max-width:64px}
 #pad.three #bl,#pad.three #br,#pad.three #bd{max-width:80px}
+#stick{display:none;position:relative;flex:0 0 112px;height:112px;border-radius:50%;background:radial-gradient(circle,#0b1a44 0,#1a2a55 100%);border:3px solid var(--cyan);touch-action:none;margin:0 0 0 6px}
+#knob{position:absolute;left:50%;top:50%;width:50px;height:50px;margin:-25px 0 0 -25px;border-radius:50%;background:var(--cyan);box-shadow:inset 0 -5px 0 rgba(0,0,0,.3);pointer-events:none}
+#pad.joy{align-items:center}
+#pad.joy #stick{display:block}
+#pad.joy #bl,#pad.joy #br,#pad.joy #bu,#pad.joy #bd{display:none !important}
+#game header #ctl{margin-left:auto;margin-right:8px}
 #pad button.down{filter:brightness(1.5);transform:translateY(2px)}
 /* hide touch pad on devices with a real pointer + keyboard */
 @media (hover:hover) and (pointer:fine){#pad{display:none}}

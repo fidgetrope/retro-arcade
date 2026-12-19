@@ -66,6 +66,26 @@
     el.addEventListener('contextmenu', e => e.preventDefault());
   }
   bindButton('bl', 'left'); bindButton('br', 'right'); bindButton('bf', 'fire'); bindButton('bu', 'up'); bindButton('bd', 'down');
+  // On-screen joystick: sets the same left/right/up/down flags as the arrow buttons
+  const joy = { down:.35 };            // how far the stick must be pushed down (Asteroids uses a bigger throw)
+  (() => {
+    const st = document.getElementById('stick'), kn = document.getElementById('knob');
+    let pid = null;
+    function move(e) {
+      const r = st.getBoundingClientRect(), R = r.width / 2;
+      let dx = e.clientX - (r.left + R), dy = e.clientY - (r.top + R);
+      const d = Math.hypot(dx, dy), m = R - 6;
+      if (d > m) { dx *= m / d; dy *= m / d; }
+      kn.style.transform = `translate(${dx}px,${dy}px)`;
+      const t = 0.3 * R;
+      set('left', dx < -t); set('right', dx > t); set('up', dy < -t); set('down', dy > joy.down * R);
+    }
+    function end() { pid = null; kn.style.transform = ''; set('left', false); set('right', false); set('up', false); set('down', false); }
+    st.addEventListener('pointerdown', e => { e.preventDefault(); pid = e.pointerId; try { st.setPointerCapture(pid); } catch (_) {} move(e); });
+    st.addEventListener('pointermove', e => { if (e.pointerId === pid) { e.preventDefault(); move(e); } });
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(n => st.addEventListener(n, e => { if (e.pointerId === pid) end(); }));
+    st.addEventListener('contextmenu', e => e.preventDefault());
+  })();
   // tapping the screen = fire (title / game over)
   document.getElementById('cv').addEventListener('pointerdown', e => { e.preventDefault(); input.pressed.fire = true; });
   function clearInput() { input.left = input.right = input.up = input.down = input.fire = false; for (const k in input.pressed) input.pressed[k] = false; }
@@ -101,5 +121,5 @@
   const hiGet = id => +localStorage.getItem('arcade.hi.' + id) || 0;
   const hiSet = (id, v) => localStorage.setItem('arcade.hi.' + id, String(v));
 
-  window.Arcade = { PAL, W:224, H:256, text, sprite, input, clearInput, beep, noise, hiGet, hiSet, games:[] };
+  window.Arcade = { PAL, W:224, H:256, text, sprite, input, joy, clearInput, beep, noise, hiGet, hiSet, games:[] };
 })();

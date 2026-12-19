@@ -212,5 +212,5 @@
     return { update, draw };
   }
 
-  A.games.push({ id: 'asteroids', lb: 'asteroids', name: 'ASTEROIDS', tag: 'VECTOR', dpad4: true, make });
+  A.games.push({ id: 'asteroids', lb: 'asteroids', name: 'ASTEROIDS', tag: 'VECTOR', dpad4: true, joy: true, joyDown: .65, make });
 })();
