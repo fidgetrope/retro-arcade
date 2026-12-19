@@ -10,9 +10,6 @@
     try { const sv = JSON.parse(localStorage.getItem(KEY) || 'null'); if (sv && sv.loc && !sv.over) { S = sv; resumed = true; } } catch (e) {}
     const persist = () => { try { if (S.over) localStorage.removeItem(KEY); else localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
     const has = i => S.inv.includes(i);
-    const MODE = 'arcade.bobbit.mode';
-    let typed = true;                                   // classic: type your own commands. EASY MODE shows buttons.
-    try { typed = localStorage.getItem(MODE) !== 'easy'; } catch (e) {}
     const give = i => { if (!has(i)) S.inv.push(i); S.f['got_' + i] = 1; };
     const take = i => { S.inv = S.inv.filter(x => x !== i); };
     const say = t => S.log.push(t);
@@ -86,7 +83,7 @@
       },
       gate: {
         name:'THE TALKING GATE',
-        desc: () => S.f.riddle ? 'The stone face grins and its mouth swings wide, showing the way east.' : 'A gate carved like a grumpy face. "Answer my riddle, small thief, or turn back."' + (typed ? ' It asks: "I have hands but cannot clap. I have a face but cannot smile. What am I?" You could SAY your answer.' : ''),
+        desc: () => S.f.riddle ? 'The stone face grins and its mouth swings wide, showing the way east.' : 'A gate carved like a grumpy face. "Answer my riddle, small thief, or turn back."',
         exits: () => [['WEST', 'cave'], ['EAST', 'hall', () => S.f.riddle || 'The gate stays shut.']],
         acts: () => [!S.f.riddle && ['ANSWER THE GATE', () => { S.riddle = true; say('"I have hands but cannot clap. I have a face but cannot smile. What am I?"'); }]]
       },
@@ -260,68 +257,12 @@
       }
     }
 
-    function describe(r) { say(r.desc()); if (typed) say('EXITS: ' + r.exits().map(e => e[0]).join(', ')); }
+    function describe(r) { say(r.desc()); }
     function go(to) { S.loc = to; S.moves++; S.log = []; describe(ROOMS[to]); render(); }
     function act(fn) { S.moves++; fn(); render(); }
     function tryExit(r, [dir, to, guard]) {
       const ok = guard ? guard() : true;
       if (ok === true || (ok && typeof ok !== 'string')) go(to); else { S.log = []; describe(r); say(ok); render(); }
-    }
-
-    // ---- typed commands (classic mode) ----
-    const FILLER = new Set(['THE', 'A', 'AN', 'TO', 'AT', 'ON', 'WITH', 'INTO', 'OVER', 'MY', 'IT', 'SOME', 'OFF', 'ACROSS', 'AROUND', 'FROM', 'OF', 'AND', 'PLEASE', 'ALL']);
-    const DIRS = { N:'NORTH', NORTH:'NORTH', S:'SOUTH', SOUTH:'SOUTH', E:'EAST', EAST:'EAST', W:'WEST', WEST:'WEST', IN:'IN', INSIDE:'IN', ENTER:'IN', OUT:'OUT', OUTSIDE:'OUT', LEAVE:'OUT' };
-    const VERBS = {
-      TAKE:'TAKE GET GRAB PICK STEAL PINCH COLLECT PACK', FEED:'FEED GIVE THROW OFFER TOSS USE',
-      SEARCH:'SEARCH CHECK EXPLORE EXAMINE LOOK', TIE:'TIE BIND FASTEN ATTACH LASH THROW USE BUILD CROSS',
-      FILL:'FILL SCOOP DIP COLLECT USE', POUR:'POUR THROW SPLASH TIP EMPTY USE DOUSE SOAK',
-      TALK:'TALK SPEAK ASK GREET CHAT HELLO', ANSWER:'ANSWER SAY REPLY SPEAK TELL SHOUT'
-    };
-    const NOUNS = {
-      BREAD:'LOAF', WOLVES:'WOLF DOGS PACK', OAK:'TREE HOLLOW LOG', ROPE:'BRIDGE COIL', FLASK:'WATER BOTTLE TIN',
-      WATER:'FLASK COLD SPRING', DRAGON:'WYRM CINDERWYRM BEAST', TREASURE:'GOLD COINS HOARD LOOT', HOARD:'GOLD COINS TREASURE LOOT',
-      WENDLE:'OLD MAN TRAVELLER TRAVELER', LANTERN:'LAMP LIGHT'
-    };
-    function sameVerb(word, canon) { return word === canon || (VERBS[canon] || '').split(' ').includes(word); }
-    function nounMatch(words, noun) { return words.includes(noun) || (NOUNS[noun] || '').split(' ').some(n => words.includes(n)); }
-
-    function typedCommand(raw) {
-      const words = raw.toUpperCase().replace(/[^A-Z ]/g, ' ').split(/\s+/).filter(Boolean);
-      if (!words.length) return;
-      const r = ROOMS[S.loc], w0 = words[0];
-      S.log = ['> ' + raw.toUpperCase()];
-      // movement
-      let dir = null;
-      if (words.length === 1 && DIRS[w0]) dir = DIRS[w0];
-      else if (['GO', 'WALK', 'RUN', 'MOVE', 'HEAD', 'TRAVEL', 'CLIMB'].includes(w0) && DIRS[words[1]]) dir = DIRS[words[1]];
-      if (dir) {
-        const ex = r.exits().find(e => e[0] === dir);
-        if (!ex) { say('You cannot go that way.'); return render(); }
-        return tryExit(r, ex);
-      }
-      if (['LOOK', 'L'].includes(w0) && words.length === 1) { describe(r); return render(); }
-      if (['I', 'INV', 'INVENTORY', 'CARRYING'].includes(w0)) { say('You are carrying: ' + (S.inv.length ? S.inv.join(', ').toUpperCase() : 'nothing') + '.'); return render(); }
-      if (w0 === 'HELP' || w0 === '?') { say('Type short commands: GO EAST (or just E), TAKE BREAD, USE ROPE, FEED WOLVES, SAY something, TALK TO someone, LOOK, INVENTORY. Read the description closely: the clues are in it.'); return render(); }
-      const nouns = words.slice(1).filter(w => !FILLER.has(w));
-      // the talking gate: answer by speaking
-      if (S.loc === 'gate' && !S.f.riddle && VERBS.ANSWER.split(' ').includes(w0)) {
-        S.moves++;
-        if (!nouns.length) say('"Well? What am I?" asks the gate.');
-        else if (nouns.includes('CLOCK')) { S.f.riddle = 1; pts(15, '"CORRECT," grumbles the gate, and creaks open.'); }
-        else say('"WRONG," booms the gate. "Try again."');
-        return render();
-      }
-      // object actions
-      const cands = r.acts().filter(Boolean).filter(a => sameVerb(w0, a[0].split(' ')[0]));
-      const keys = a => a[0].split(' ').slice(1).filter(w => !FILLER.has(w));
-      const pick = nouns.length ? cands.find(a => keys(a).some(n => nounMatch(nouns, n))) : (cands.length === 1 ? cands[0] : null);
-      if (pick) return act(pick[1]);
-      if (cands.length && !nouns.length) { say(w0.charAt(0) + w0.slice(1).toLowerCase() + ' what?'); return render(); }
-      if (['LOOK', 'L', 'EXAMINE', 'X'].includes(w0)) { describe(r); return render(); }
-      if (w0 === 'USE' && nouns.length) { say(has(nouns[0].toLowerCase()) ? 'That does nothing useful here.' : 'You are not carrying that.'); return render(); }
-      if (Object.keys(VERBS).some(k => sameVerb(w0, k))) { say('You cannot do that here, or not yet.'); return render(); }
-      say('I do not understand that. Type HELP if you are stuck.');
-      render();
     }
 
     function btn(label, fn, cls) {
@@ -355,15 +296,6 @@
         }, 'look');
         return nb;
       };
-      if (typed) {
-        const form = document.createElement('form'); form.className = 'advform'; form.autocomplete = 'off';
-        form.innerHTML = '<input id="advin" type="text" enterkeyhint="go" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="TYPE A COMMAND..."><button type="submit">GO</button>';
-        form.onsubmit = e => { e.preventDefault(); const v = form.querySelector('input').value; if (v.trim()) { typedCommand(v); const n = el.querySelector('#advin'); if (n) n.focus(); } };
-        bx.appendChild(form);
-        bx.appendChild(btn('EASY MODE (BUTTONS)', () => { typed = false; try { localStorage.setItem(MODE, 'easy'); } catch (e) {} S.log = []; describe(r); render(); }, 'look'));
-        bx.appendChild(newGame());
-        return;
-      }
       if (S.riddle) {
         [['A CLOCK', true], ['A RIVER', false], ['A MOUNTAIN', false]].forEach(([l, ok]) => bx.appendChild(btn(l, () => {
           S.moves++;
@@ -375,14 +307,13 @@
       for (const ex of r.exits()) bx.appendChild(btn('GO ' + ex[0], () => tryExit(r, ex)));
       for (const a of r.acts()) if (a) bx.appendChild(btn(a[0], () => act(a[1]), 'act'));
       bx.appendChild(btn('LOOK', () => { S.log = []; describe(r); render(); }, 'look'));
-      bx.appendChild(btn('TYPE MODE (CLASSIC)', () => { typed = true; try { localStorage.setItem(MODE, 'type'); } catch (e) {} S.log = []; describe(r); render(); }, 'look'));
       bx.appendChild(newGame());
     }
 
     if (resumed) { S.log = ['Welcome back! Your adventure was saved.']; describe(ROOMS[S.loc]); }
     else {
       describe(ROOMS.burrow);
-      say('Quest: help Old Wendle by taking back the dragon\'s stolen treasure. Type commands like GO EAST, TAKE BREAD or USE ROPE (HELP lists them). Progress saves automatically.');
+      say('Quest: help Old Wendle by taking back the dragon\'s stolen treasure. Tap buttons to play. Your progress is saved automatically.');
     }
     render();
   }
