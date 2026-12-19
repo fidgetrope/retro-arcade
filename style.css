@@ -71,6 +71,10 @@ body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:9;
 .advinv{color:var(--cyan);font-size:12px;letter-spacing:1px}
 #advbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 #advbtns button{font:inherit;font-size:14px;letter-spacing:1px;color:var(--bg);background:var(--green);border:0;padding:14px 6px;min-height:48px}
+.advform{grid-column:1/-1;display:flex;gap:8px}
+.advform input{flex:1;min-width:0;font:inherit;font-size:16px;text-transform:uppercase;letter-spacing:1px;color:var(--cyan);background:var(--bg);border:2px solid var(--cyan);padding:12px;outline:0}
+.advform input:focus{border-color:var(--yel)}
+.advform button{width:72px}
 #advbtns button.act{background:var(--mag)}
 #advbtns button.look{background:var(--dim);color:var(--cyan)}
 #advbtns button.hi{background:var(--yel)}
