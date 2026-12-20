@@ -242,6 +242,13 @@
       const pr = A.input.pressed;
       if (g.toast) { g.toast.t -= dt; if (g.toast.t <= 0) g.toast = null; }
       if (g.state === 'title') {
+        g.mt = (g.mt || 0) + dt;                                          // title music: a slow moonlit arpeggio on a tinny beeper
+        while (g.mt >= 0.15) {
+          g.mt -= 0.15; const i = (g.mi = (g.mi || 0) + 1) % 48, bar = Math.floor(i / 12), k = i % 12, n = k % 3;
+          const arp = [[207.65, 277.18, 329.63], [207.65, 277.18, 329.63], [220, 277.18, 329.63], [207.65, 261.63, 311.13]][bar];
+          A.beep(arp[n], 0.14, 'square', 0.035);
+          if (k === 0) { A.beep([138.59, 123.47, 110, 103.83][bar], 0.5, 'triangle', 0.05); A.beep([415.3, 415.3, 440, 415.3][bar], 0.45, 'square', 0.02); }
+        }
         if (g.save && (pr.left || pr.right)) { g.menu = 1 - g.menu; A.beep(600, .04, 'square', .04); }
         pr.up = pr.down = pr.left = pr.right = false;
         if (pr.fire) { pr.fire = false; if (g.save && g.menu === 0) continueGame(); else startNew(); }
@@ -416,23 +423,21 @@
         ctx.fillStyle = i === g.room ? P.yel : i === 9 ? (g.visited.has(i) ? P.mag : '#401030') : g.visited.has(i) ? P.cyan : '#12123a'; ctx.fillRect(mx, my, 4, 3);
       }
       if (g.toast) { ctx.fillStyle = 'rgba(0,0,16,.85)'; ctx.fillRect(20, 92, W - 40, 20); A.text(ctx, g.toast.text, W / 2, 99, P.yel, 1, 'center'); }
-      if (g.state === 'clear') { ctx.fillStyle = 'rgba(0,0,16,.85)'; ctx.fillRect(24, 96, W - 48, 52); A.text(ctx, 'SWEET DREAMS!', W / 2, 104, P.yel, 2, 'center'); A.text(ctx, 'BONUS ' + g.bonus, W / 2, 124, P.white, 1, 'center'); A.text(ctx, 'NIGHT ' + (g.round + 2) + ' BEGINS', W / 2, 134, P.cyan, 1, 'center'); }
+      if (g.state === 'clear') { ctx.fillStyle = 'rgba(0,0,16,.85)'; ctx.fillRect(24, 96, W - 48, 52); A.text(ctx, 'SWEET DREAMS GERALD!', W / 2, 104, P.yel, 2, 'center'); A.text(ctx, 'BONUS ' + g.bonus, W / 2, 124, P.white, 1, 'center'); A.text(ctx, 'NIGHT ' + (g.round + 2) + ' BEGINS', W / 2, 134, P.cyan, 1, 'center'); }
 
       if (g.state === 'title') {
         ctx.fillStyle = 'rgba(0,0,16,.9)'; ctx.fillRect(8, 30, W - 16, 176);
         A.text(ctx, 'MIDNIGHT', W / 2, 38, P.yel, 3, 'center');
         A.text(ctx, 'MANOR', W / 2, 64, P.mag, 3, 'center');
-        A.text(ctx, '50 ROOMS - ' + TOTAL + ' GEMS', W / 2, 94, P.cyan, 1, 'center');
-        A.text(ctx, 'GATES OPEN AS YOU COLLECT', W / 2, 106, P.cyan, 1, 'center');
-        A.text(ctx, 'THEN REACH THE MASTER BEDROOM', W / 2, 118, P.cyan, 1, 'center');
-        A.text(ctx, 'LEFT RIGHT: WALK + STAIRS', W / 2, 136, P.green, 1, 'center');
-        A.text(ctx, 'JUMP: PICK YOUR DIRECTION FIRST', W / 2, 148, P.green, 1, 'center');
+        const story = ['GERALD THE NIGHT WATCHMAN ATE', 'FAR TOO MUCH CHEESE AT SUPPER.', 'NOW HE IS SO SLEEPY HE COULD FALL', 'OVER. BUT HIS BED IS IN THE MASTER', 'BEDROOM AT THE END OF A HAUNTED', 'MANOR. THE BUTLER HAS HIDDEN ' + TOTAL + ' GEMS', 'AND LOCKED THE DOORS. NOBODY KNOWS', 'WHY. DODGE THE TEAPOTS AND TOAST,', 'GRAB THE GEMS THEN GET GERALD TO BED!'];
+        story.forEach((l, i) => A.text(ctx, l, W / 2, 90 + i * 9, i < 2 ? P.yel : P.cyan, 1, 'center'));
+        if (!g.save) A.text(ctx, 'LEFT RIGHT WALK - JUMP LEAPS', W / 2, 194, P.green, 1, 'center');
         if (g.save) {
           const sel = g.menu; const gm = g.save.got.split('|').join('').split('').filter(x => x === '1').length;
-          A.text(ctx, (sel === 0 ? '> ' : '  ') + 'CONTINUE ' + gm + '/' + TOTAL, W / 2, 168, sel === 0 ? P.yel : P.dim, 1, 'center');
-          A.text(ctx, (sel === 1 ? '> ' : '  ') + 'NEW GAME', W / 2, 180, sel === 1 ? P.yel : P.dim, 1, 'center');
-          A.text(ctx, 'LEFT RIGHT CHOOSE - FIRE GO', W / 2, 194, P.white, 1, 'center');
-        } else if (((g.t * 2) | 0) % 2 === 0) A.text(ctx, 'TAP OR PRESS FIRE', W / 2, 176, P.yel, 1, 'center');
+          A.text(ctx, (sel === 0 ? '> ' : '  ') + 'CONTINUE ' + gm + '/' + TOTAL, W / 2, 172, sel === 0 ? P.yel : P.dim, 1, 'center');
+          A.text(ctx, (sel === 1 ? '> ' : '  ') + 'NEW GAME', W / 2, 184, sel === 1 ? P.yel : P.dim, 1, 'center');
+          A.text(ctx, 'LEFT RIGHT CHOOSE - FIRE GO', W / 2, 196, P.white, 1, 'center');
+        } else if (((g.t * 2) | 0) % 2 === 0) A.text(ctx, 'TAP OR PRESS FIRE', W / 2, 178, P.yel, 1, 'center');
       }
       if (g.state === 'over') {
         ctx.fillStyle = 'rgba(0,0,16,.85)'; ctx.fillRect(14, 96, W - 28, 100);
