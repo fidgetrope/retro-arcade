@@ -35,7 +35,7 @@
 
   // ---------- room generation: a few proven blueprints, varied by hazards, items, colours ----------
   function genRoom(ri) {
-    const c = ri % MW, r = Math.floor(ri / MW), rng = rngFor(ri * 7919 + 13), band = bandOf(c), spd = 1 + 0.12 * band;
+    const c = ri % MW, r = Math.floor(ri / MW), rng = rngFor(ri * 7919 + 13), band = bandOf(c), spd = (1 + 0.05 * band) * 0.65;   // slow, readable patrols
     const inLink = LINK.includes(c);
     const fam = ri === 9 ? 'ZR' : inLink ? (r % 2 === 0 ? 'ZL' : 'ZR') : ['ZL', 'ZR', 'HILL', 'FA', 'FD'][Math.floor(rng() * 5)];
     const down = inLink && r < MH - 1, v = Math.floor(rng() * 4);
@@ -49,14 +49,14 @@
     if (fam === 'ZL') {
       s.floors = ZL; cand = ZL_ITEMS; if (down) s.hole = [3, 5];
       if (v === 1) { s.put.push(['c', 19, 10, 18], ['c', 11, 9, 19]); h(18, 21, 26, 24); }
-      else if (v === 2) { s.put.push(['<', 19, 10, 20], ['>', 15, 8, 17], ['<', 11, 9, 19]); vv(15, 20, 22, 30); vv(12, 16, 18, 36); vv(14, 12, 14, 32); }
-      else if (v === 3) { vv(15, 20, 22, 32); vv(12, 8, 10, 36); h(10, 21, 26, 28); }
+      else if (v === 2) { s.put.push(['<', 19, 10, 20], ['>', 15, 8, 17], ['<', 11, 9, 19]); h(18, 21, 26, 26); }
+      else if (v === 3) { h(10, 21, 26, 30); }
       else { h(18, 21, 26, 24); h(10, 21, 26, 28); }
     } else if (fam === 'ZR') {
       s.floors = ZR; cand = ZR_ITEMS; if (down) s.hole = [22, 24];
       if (v === 1) { s.put.push(['c', 19, 9, 18], ['c', 11, 9, 18]); h(18, 1, 6, 24); }
-      else if (v === 2) { s.put.push(['>', 19, 9, 18], ['<', 15, 10, 20], ['>', 11, 9, 18]); vv(12, 20, 22, 30); vv(15, 16, 18, 36); vv(13, 12, 14, 32); }
-      else if (v === 3) { vv(12, 20, 22, 32); vv(15, 8, 10, 36); h(10, 1, 6, 28); }
+      else if (v === 2) { s.put.push(['>', 19, 9, 18], ['<', 15, 10, 20], ['>', 11, 9, 18]); h(18, 1, 6, 26); }
+      else if (v === 3) { h(10, 1, 6, 30); }
       else { h(18, 1, 6, 24); h(10, 1, 6, 28); }
     } else if (fam === 'HILL') {
       s.floors = [[15, 1, 8], [15, 19, 26], [11, 10, 17]];
@@ -70,7 +70,7 @@
       s.floors = [[19, 3, 7], [15, 9, 13], [11, 15, 19], [7, 21, 25]];
       s.put = [['^', 22, 16, 18], ['^', 22, 22, 24]];
       cand = [[5, 18], [11, 14], [17, 10], [23, 6], [2, 22], [26, 22], [10, 22], [13, 22]];
-      if (v === 1) { h(22, 9, 14, 24); bb(1, 12, 2, 12, 32); }
+      if (v === 1) { h(22, 9, 14, 24); bb(1, 12, 2, 6, 32); }
       else if (v === 2) { s.put.push(['>', 23, 9, 14]); vv(20, 12, 20, 36); }
       else if (v === 3) { s.floors = [[19, 3, 7], [15, 9, 13, 'c'], [11, 15, 19, 'c'], [7, 21, 25]]; h(22, 9, 14, 22); }
       else h(22, 9, 14, 26);
@@ -78,7 +78,7 @@
       s.floors = [[19, 20, 24], [15, 14, 18], [11, 8, 12], [7, 2, 6]];
       s.put = [['^', 22, 9, 11], ['^', 22, 3, 5]];
       cand = [[22, 18], [16, 14], [10, 10], [4, 6], [26, 22], [1, 22], [17, 22], [13, 22]];
-      if (v === 1) { h(22, 13, 18, 24); bb(15, 26, 2, 12, 32); }
+      if (v === 1) { h(22, 13, 18, 24); bb(15, 26, 2, 6, 32); }
       else if (v === 2) { s.put.push(['<', 23, 13, 18]); vv(7, 12, 20, 36); }
       else if (v === 3) { s.floors = [[19, 20, 24], [15, 14, 18, 'c'], [11, 8, 12, 'c'], [7, 2, 6]]; h(22, 13, 18, 22); }
       else h(22, 13, 18, 26);
@@ -141,7 +141,7 @@
     }
     function reset() { const hi = g ? g.hi : A.hiGet(hiKey), sv = g ? g.save : null; g = freshState(); g.hi = hi; g.save = readSave(); grids = ROOMS.map((_, i) => buildGrid(i)); cr = {}; spawnAt(START); }
     function loadNasties() {
-      const sp = 1 + g.round * 0.15;
+      const sp = 1 + Math.min(g.round, 4) * 0.05;
       nas = ROOMS[g.room].nasties.map(n => n.k === 'h'
         ? { k: 'h', art: n.art, x: n.c0 * T, y: n.r * T, a: n.c0 * T, b: n.c1 * T, dir: 1, sp: n.sp * sp }
         : n.k === 'v'
@@ -211,7 +211,7 @@
           if (n.y >= n.by) { n.y = n.by; n.dy = -1; } else if (n.y <= n.ay) { n.y = n.ay; n.dy = 1; }
         }
         if (Math.abs(p.x - n.x) < 22 && Math.abs(p.y + 8 - n.y) < 24) near = true;
-        if (g.inv <= 0 && p.x + PW - 1 > n.x + 1 && p.x + 1 < n.x + T - 1 && p.y + PH > n.y + 1 && p.y + 2 < n.y + T - 1) return die();
+        if (g.inv <= 0 && p.x + PW - 1 > n.x + 2 && p.x + 1 < n.x + T - 2 && p.y + PH > n.y + 2 && p.y + 3 < n.y + T - 1) return die();
       }
       if (g.inv <= 0 && spikeHit(p, tile)) return die();
       // remember the last safe spot to come back to
