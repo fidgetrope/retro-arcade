@@ -33,59 +33,106 @@
   function rngFor(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
   const nbr = (ri, dc, dr) => { const c = (ri % MW) + dc, r = Math.floor(ri / MW) + dr; return (c < 0 || c >= MW || r < 0 || r >= MH) ? -1 : r * MW + c; };
 
-  // ---------- room generation: a few proven blueprints, varied by hazards, items, colours ----------
+  const NONLINK = ['PITS', 'LAKE', 'HURDLES', 'PYR', 'BRIDGE', 'TREAD', 'ISLES', 'DECK', 'HILL', 'FA', 'FD'];
+  const nlIndex = ri => { let n = 0; for (let i = 0; i < ri; i++) if (!LINK.includes(i % MW)) n++; return n; };
+  const LINKT = ['STAIRS', 'STONES', 'ZL', 'STONES', 'STAIRS'];
+  const O_ARTS = ['umbrella', 'balloon', 'teapot', 'jelly'];
+  function mirror(s) {                                    // flip a room left-to-right (conveyors swap direction too)
+    const m = c => 27 - c;
+    s.floors = s.floors.map(([r, a, b, ch]) => [r, m(b), m(a), ch]);
+    s.put = s.put.map(([ch, r, a, b]) => [ch === '>' ? '<' : ch === '<' ? '>' : ch, r, m(b), m(a)]);
+    s.items = s.items.map(([c, r]) => [m(c), r]);
+    if (s.hole) s.hole = [m(s.hole[1]), m(s.hole[0])];
+    s.nasties = s.nasties.map(n => n.k === 'h' || n.k === 'b' ? { ...n, c0: m(n.c1), c1: m(n.c0) } : { ...n, c: m(n.c) });
+  }
+  // ---------- room generation: many different layouts, varied by hazards, items, colours ----------
   function genRoom(ri) {
-    const c = ri % MW, r = Math.floor(ri / MW), rng = rngFor(ri * 7919 + 13), band = bandOf(c), spd = (1 + 0.05 * band) * 0.65;   // slow, readable patrols
-    const inLink = LINK.includes(c);
-    const fam = ri === 9 ? 'ZR' : inLink ? (r % 2 === 0 ? 'ZL' : 'ZR') : ['ZL', 'ZR', 'HILL', 'FA', 'FD'][Math.floor(rng() * 5)];
-    const down = inLink && r < MH - 1, v = Math.floor(rng() * 4);
+    const c = ri % MW, r = Math.floor(ri / MW), rng = rngFor(ri * 7919 + 13), band = bandOf(c), spd = (1 + 0.05 * band) * 0.85;
+    const inLink = LINK.includes(c), odd = r % 2 === 1;
+    const fam = ri === 9 ? 'ZR' : inLink ? LINKT[(ri * 3 + r) % LINKT.length] : NONLINK[(nlIndex(ri) * 7 + 3) % NONLINK.length];
+    const down = inLink && r < MH - 1, v = Math.floor(rng() * 3);
     const s = { name: NAMES[ri], col: COLORS[(c * 3 + r * 5) % COLORS.length], fam, floors: [], put: [], items: [], nasties: [] };
     const sp = x => Math.round(x * spd);
     const pick = a => a[Math.floor(rng() * a.length)];
     const h = (rr, c0, c1, k) => s.nasties.push({ k: 'h', r: rr, c0, c1, sp: sp(k), art: pick(H_ARTS) });
-    const vv = (cc, r0, r1, k) => s.nasties.push({ k: 'v', c: cc, r0, r1, sp: sp(k), art: pick(V_ARTS) });
     const bb = (c0, c1, r0, r1, k) => s.nasties.push({ k: 'b', c0, c1, r0, r1, sp: sp(k), art: 'bowl' });   // bounces around a box of open air
-    let cand;
-    if (fam === 'ZL') {
-      s.floors = ZL; cand = ZL_ITEMS; if (down) s.hole = [3, 5];
-      if (v === 1) { s.put.push(['c', 19, 10, 18], ['c', 11, 9, 19]); h(18, 21, 26, 24); }
-      else if (v === 2) { s.put.push(['<', 19, 10, 20], ['>', 15, 8, 17], ['<', 11, 9, 19]); h(18, 21, 26, 26); }
-      else if (v === 3) { h(10, 21, 26, 30); }
-      else { h(18, 21, 26, 24); h(10, 21, 26, 28); }
-    } else if (fam === 'ZR') {
-      s.floors = ZR; cand = ZR_ITEMS; if (down) s.hole = [22, 24];
-      if (v === 1) { s.put.push(['c', 19, 9, 18], ['c', 11, 9, 18]); h(18, 1, 6, 24); }
-      else if (v === 2) { s.put.push(['>', 19, 9, 18], ['<', 15, 10, 20], ['>', 11, 9, 18]); h(18, 1, 6, 26); }
-      else if (v === 3) { h(10, 1, 6, 30); }
-      else { h(18, 1, 6, 24); h(10, 1, 6, 28); }
+    const orb = (cc, rr, rx, ry, k) => s.nasties.push({ k: 'o', c: cc, r: rr, rx, ry, sp: sp(k), art: pick(O_ARTS) });   // circles around a point
+    let cand, flip = !inLink && rng() < 0.5;
+    if (inLink && odd && fam !== 'ZL') flip = true;
+    if (fam === 'ZL' || fam === 'ZR') {
+      const left = fam === 'ZL' && !(odd);
+      if (ri === 9 || odd) { s.floors = ZR; cand = ZR_ITEMS; if (down) s.hole = [22, 24]; if (v === 1) { s.put.push(['c', 19, 9, 18], ['c', 11, 9, 18]); h(18, 1, 6, 24); } else if (v === 2) { s.put.push(['>', 19, 9, 18], ['<', 15, 10, 20], ['>', 11, 9, 18]); h(18, 1, 6, 26); } else { h(18, 1, 6, 24); h(10, 1, 6, 28); } }
+      else { s.floors = ZL; cand = ZL_ITEMS; if (down) s.hole = [3, 5]; if (v === 1) { s.put.push(['c', 19, 10, 18], ['c', 11, 9, 19]); h(18, 21, 26, 24); } else if (v === 2) { s.put.push(['<', 19, 10, 20], ['>', 15, 8, 17], ['<', 11, 9, 19]); h(18, 21, 26, 26); } else { h(18, 21, 26, 24); h(10, 21, 26, 28); } }
+      void left; flip = false;
+    } else if (fam === 'STAIRS') {                                    // a grand staircase with landings, then stepping ledges
+      if (down) s.hole = [3, 5];
+      s.put = [['#', 22, 7, 7], ['#', 21, 8, 8], ['#', 20, 9, 9], ['#', 19, 10, 10]];
+      s.floors = [[19, 11, 13], [15, 16, 20], [11, 22, 26], [7, 15, 19], [3, 22, 26]];
+      cand = [[15, 21], [22, 21], [12, 18], [19, 14], [24, 10], [17, 6], [24, 2], [22, 2]];
+      if (v === 1) { s.put.push(['^', 22, 19, 21]); h(22, 14, 17, 22); } else if (v === 2) { orb(18, 5, 6, 2, 24); h(22, 14, 24, 20); } else h(22, 14, 24, 22);
+    } else if (fam === 'STONES') {                                    // hovering stepping stones up the room
+      if (down) s.hole = [3, 5];
+      s.floors = [[19, 5, 7], [15, 10, 12], [11, 14, 16], [7, 19, 21], [3, 22, 26]];
+      cand = [[6, 18], [11, 14], [15, 10], [20, 6], [24, 2], [9, 21], [18, 21]];
+      if (v === 1) { s.floors[1] = [15, 10, 12, 'c']; s.floors[3] = [7, 19, 21, 'c']; h(22, 9, 24, 24); } else if (v === 2) { orb(14, 12, 8, 3, 22); h(22, 10, 24, 22); } else h(22, 9, 24, 24);
+    } else if (fam === 'PITS') {                                      // spike pits in the floor: jump them, grab gems in mid-air
+      s.put = [['^', 22, 7, 9], ['^', 22, 14, 16], ['^', 22, 21, 23]];
+      cand = [[8, 18], [15, 18], [22, 18], [12, 21], [19, 21], [25, 21], [4, 21]];
+      if (v === 1) { h(22, 10, 13, 24); h(22, 17, 20, 26); } else if (v === 2) { bb(1, 26, 2, 8, 30); h(22, 17, 20, 26); } else h(22, 17, 20, 26);
+    } else if (fam === 'LAKE') {                                      // a lake of spikes crossed on floating stones
+      s.put = [['^', 22, 3, 24]];
+      const k = v === 1 ? 'c' : undefined;
+      s.floors = [[20, 5, 6], [19, 9, 10], [20, 13, 14, k], [18, 17, 18], [20, 21, 22, k]];
+      cand = [[5, 19], [9, 18], [13, 19], [17, 17], [21, 19], [14, 14]];
+      if (v === 2) orb(14, 10, 10, 3, 22);
+    } else if (fam === 'HURDLES') {                                   // walls to hop, with patrols in the lanes between
+      s.put = [['#', 20, 6, 7], ['#', 21, 6, 7], ['#', 22, 6, 7], ['#', 19, 13, 14], ['#', 20, 13, 14], ['#', 21, 13, 14], ['#', 22, 13, 14], ['#', 20, 20, 21], ['#', 21, 20, 21], ['#', 22, 20, 21]];
+      cand = [[6, 18], [13, 17], [20, 18], [9, 21], [16, 21], [24, 21]];
+      if (v === 1) { s.floors = [[15, 8, 11]]; cand.push([9, 14]); h(22, 8, 11, 24); h(22, 15, 18, 26); } else if (v === 2) { s.put.push(['^', 22, 16, 18]); h(22, 8, 11, 26); } else { h(22, 8, 11, 24); h(22, 15, 18, 26); }
+    } else if (fam === 'PYR') {                                       // a stepped pyramid with ledges beside it
+      s.put = [['#', 22, 4, 23], ['#', 21, 7, 20], ['#', 20, 10, 17], ['#', 19, 12, 15]];
+      s.floors = [[15, 6, 9], [15, 18, 21]];
+      cand = [[13, 17], [14, 17], [7, 14], [19, 14], [2, 21], [25, 21]];
+      if (v === 1) bb(2, 25, 2, 9, 30); else if (v === 2) orb(14, 9, 9, 3, 20); else { h(14, 6, 9, 22); h(14, 18, 21, 24); }
+    } else if (fam === 'BRIDGE') {                                    // crumbling bridge sections over a spike floor
+      s.put = [['^', 22, 5, 22]];
+      s.floors = [[19, 5, 8, 'c'], [19, 12, 15, 'c'], [19, 19, 22, 'c']];
+      cand = [[6, 18], [13, 18], [20, 18], [10, 17], [17, 17]];
+      if (v === 1) orb(14, 10, 9, 2, 22);
+    } else if (fam === 'TREAD') {                                     // conveyor belts, floor and ledges
+      s.put = [['>', 23, 2, 13], ['<', 23, 14, 25], ['<', 19, 4, 10], ['>', 15, 12, 22], ['<', 11, 3, 10]];
+      cand = [[7, 18], [18, 14], [8, 10], [13, 22], [22, 22]];
+      if (v === 1) { h(18, 4, 10, 24); h(14, 12, 22, 26); } else if (v === 2) { h(14, 12, 22, 26); } else h(18, 4, 10, 22);
+    } else if (fam === 'ISLES') {                                     // floating islands over a spiked floor
+      s.put = [['^', 22, 12, 14]];
+      s.floors = [[20, 2, 5], [17, 8, 10], [14, 13, 17], [11, 20, 23], [8, 24, 26]];
+      cand = [[3, 19], [9, 16], [15, 13], [21, 10], [25, 7], [18, 21]];
+      if (v === 1) h(13, 13, 16, 20); else if (v === 2) bb(1, 12, 2, 9, 30);
+    } else if (fam === 'DECK') {                                      // a staircase up to a long upper deck
+      s.put = [['#', 22, 2, 5], ['#', 21, 3, 5], ['#', 20, 4, 5], ['#', 19, 5, 5], ['#', 22, 22, 25], ['#', 21, 22, 24], ['#', 20, 22, 23], ['#', 19, 22, 22]];
+      s.floors = [[15, 6, 21]];
+      cand = [[10, 14], [18, 14], [14, 14], [10, 21], [17, 21], [13, 21]];
+      if (v === 1) { h(22, 8, 20, 22); } else if (v === 2) { s.put.push(['c', 15, 12, 15]); h(22, 8, 20, 22); h(14, 16, 20, 22); } else { h(14, 8, 20, 24); h(22, 8, 20, 22); }
     } else if (fam === 'HILL') {
       s.floors = [[15, 1, 8], [15, 19, 26], [11, 10, 17]];
       s.put = [['#', 22, 3, 24], ['#', 21, 5, 22], ['#', 20, 7, 20], ['#', 19, 9, 18], ['^', 18, 14, 15]];
       cand = [[11, 18], [17, 18], [3, 14], [6, 14], [21, 14], [24, 14], [12, 10], [15, 10]];
-      if (v === 1) { h(18, 10, 13, 24); }
-      else if (v === 2) { bb(2, 9, 2, 9, 30); }
-      else if (v === 3) { s.put.push(['>', 19, 10, 13]); h(18, 16, 17, 20); }
-      else h(18, 10, 13, 26);
+      if (v === 1) h(18, 10, 13, 24); else if (v === 2) bb(2, 9, 2, 9, 30); else { s.put.push(['>', 19, 10, 13]); h(18, 16, 17, 20); }
     } else if (fam === 'FA') {
       s.floors = [[19, 3, 7], [15, 9, 13], [11, 15, 19], [7, 21, 25]];
       s.put = [['^', 22, 16, 18], ['^', 22, 22, 24]];
       cand = [[5, 18], [11, 14], [17, 10], [23, 6], [2, 22], [26, 22], [10, 22], [13, 22]];
-      if (v === 1) { h(22, 9, 14, 24); bb(1, 12, 2, 6, 32); }
-      else if (v === 2) { s.put.push(['>', 23, 9, 14]); h(22, 9, 14, 22); }
-      else if (v === 3) { s.floors = [[19, 3, 7], [15, 9, 13, 'c'], [11, 15, 19, 'c'], [7, 21, 25]]; h(22, 9, 14, 22); }
-      else h(22, 9, 14, 26);
-    } else {                                                                      // FD: mirror image of FA
+      if (v === 1) { h(22, 9, 14, 24); bb(1, 12, 2, 6, 32); } else if (v === 2) { s.put.push(['>', 23, 9, 14]); h(22, 9, 14, 22); } else h(22, 9, 14, 26);
+    } else {                                                          // FD
       s.floors = [[19, 20, 24], [15, 14, 18], [11, 8, 12], [7, 2, 6]];
       s.put = [['^', 22, 9, 11], ['^', 22, 3, 5]];
       cand = [[22, 18], [16, 14], [10, 10], [4, 6], [26, 22], [1, 22], [17, 22], [13, 22]];
-      if (v === 1) { h(22, 13, 18, 24); bb(15, 26, 2, 6, 32); }
-      else if (v === 2) { s.put.push(['<', 23, 13, 18]); h(22, 13, 18, 22); }
-      else if (v === 3) { s.floors = [[19, 20, 24], [15, 14, 18, 'c'], [11, 8, 12, 'c'], [7, 2, 6]]; h(22, 13, 18, 22); }
-      else h(22, 13, 18, 26);
+      if (v === 1) { h(22, 13, 18, 24); bb(15, 26, 2, 6, 32); } else if (v === 2) { s.put.push(['<', 23, 13, 18]); h(22, 13, 18, 22); } else h(22, 13, 18, 26);
     }
     // pick 2 or 3 gems from the candidates
     const pool = cand.slice(); const n = 2 + (rng() < 0.5 ? 1 : 0);
     for (let i = 0; i < n && pool.length; i++) s.items.push(pool.splice(Math.floor(rng() * pool.length), 1)[0]);
+    if (flip) mirror(s);
     if (ri === 9) s.exit = [24, 21];                                              // master bedroom: the finish
     return s;
   }
@@ -144,6 +191,8 @@
       const sp = 1 + Math.min(g.round, 4) * 0.05;
       nas = ROOMS[g.room].nasties.map(n => n.k === 'h'
         ? { k: 'h', art: n.art, x: n.c0 * T, y: n.r * T, a: n.c0 * T, b: n.c1 * T, dir: 1, sp: n.sp * sp }
+        : n.k === 'o'
+          ? { k: 'o', art: n.art, cx: n.c * T, cy: n.r * T, rx: n.rx * T, ry: n.ry * T, ang: 0, w: n.sp * sp / Math.max(n.rx, n.ry, 1) / T, dir: 1, x: n.c * T + n.rx * T, y: n.r * T, sp: 0 }
         : n.k === 'v'
           ? { k: 'v', art: n.art, x: n.c * T, y: n.r0 * T, a: n.r0 * T, b: n.r1 * T, dir: 1, sp: n.sp * sp }
           : { k: 'b', art: n.art, x: n.c0 * T, y: n.r0 * T, a: n.c0 * T, b: n.c1 * T, ay: n.r0 * T, by: n.r1 * T, dir: 1, dy: 1, sp: n.sp * sp });
@@ -204,6 +253,7 @@
       let near = false;
       for (const n of nas) {
         if (n.k === 'h') { n.x += n.dir * n.sp * STEP; if (n.x >= n.b) { n.x = n.b; n.dir = -1; } else if (n.x <= n.a) { n.x = n.a; n.dir = 1; } }
+        else if (n.k === 'o') { n.ang += n.w * STEP; n.x = n.cx + Math.cos(n.ang) * n.rx; n.y = n.cy + Math.sin(n.ang) * n.ry; n.dir = Math.sin(n.ang) > 0 ? -1 : 1; }
         else if (n.k === 'v') { n.y += n.dir * n.sp * STEP; if (n.y >= n.b) { n.y = n.b; n.dir = -1; } else if (n.y <= n.a) { n.y = n.a; n.dir = 1; } }
         else {                                                            // bouncing ball: diagonal, rebounds off the edges of its box
           n.x += n.dir * n.sp * STEP; n.y += n.dy * n.sp * 0.8 * STEP;
@@ -452,7 +502,7 @@
     // ---------- bot check: walk and leap through the whole manor, opening gates as the gem count allows ----------
     function verify() {
       const gs = ROOMS.map((_, i) => buildGrid(i));
-      const got = new Set(); let exitOk = false, seen = new Set(); const passes = [];
+      const got = new Set(); let exitOk = false, seen = new Set(); const passes = []; const edges = []; let cur = null;
       let known = 0;
       for (let pass = 0; pass < 12; pass++) {
         const gems = known, tl = ri => (c, r) => tileAt(gs, ri, c, r, gems);
@@ -461,9 +511,9 @@
           ROOMS[st.ri].items.forEach(([c, r], i) => { if (q.x < c * T + T && q.x + PW > c * T && q.y < r * T + T && q.y + PH > r * T) got.add(st.ri + ':' + i); });
           const ex = ROOMS[st.ri].exit; if (ex && Math.abs(q.x + PW / 2 - (ex[0] * T + 8)) < 8 && Math.abs(q.y + PH / 2 - (ex[1] * T + 8)) < 10) exitOk = true;
         };
-        seen = new Set(); const queue = [];
+        seen = new Set(); const queue = []; edges.length = 0; cur = null;
         const key = (ri, x, y) => ri + ':' + Math.round(x) + ':' + Math.round(y);
-        const push = st => { const k = key(st.ri, st.p.x, st.p.y); if (!seen.has(k)) { seen.add(k); queue.push([st.ri, Math.round(st.p.x), Math.round(st.p.y)]); } };
+        const push = st => { const k = key(st.ri, st.p.x, st.p.y); if (cur) edges.push([cur, k]); if (!seen.has(k)) { seen.add(k); queue.push([st.ri, Math.round(st.p.x), Math.round(st.p.y)]); } };
         const adv = (st, inp) => { const ev = stepPlayer(st.p, inp, tl(st.ri)); transit(st); return ev; };
         const fly = st => {
           for (let f = 0; f < 500; f++) {
@@ -476,7 +526,7 @@
         push({ ri: START.ri, p: newBody(START.x, START.y) });
         let steps = 0;
         while (queue.length && steps++ < 400000) {
-          const [ri, x, y] = queue.shift(), base = { ri, p: newBody(x, y) };
+          const [ri, x, y] = queue.shift(), base = { ri, p: newBody(x, y) }; cur = key(ri, x, y);
           touch(base);
           for (const d of [-1, 1]) {
             const st = { ri, p: newBody(x, y) };
@@ -497,7 +547,12 @@
       const rooms = new Set(); seen.forEach(k => rooms.add(+k.split(':')[0]));
       const missing = []; ROOMS.forEach((r, i) => r.items.forEach((it, k) => { if (!got.has(i + ':' + k)) missing.push(r.name + '[' + i + '] ' + it.join(',')); }));
       const unreached = []; for (let i = 0; i < NR; i++) if (!rooms.has(i)) unreached.push(i + ' ' + ROOMS[i].name);
-      return { gems: got.size + '/' + TOTAL, exitReached: exitOk, roomsReached: rooms.size + '/' + NR, unreached, missing, passes };
+      const rev = new Map(); edges.forEach(([a, b]) => { if (!rev.has(b)) rev.set(b, []); rev.get(b).push(a); });
+      const back = new Set(), stk = [START.ri + ':' + Math.round(START.x) + ':' + Math.round(START.y)]; back.add(stk[0]);
+      while (stk.length) { const k = stk.pop(); for (const a of rev.get(k) || []) if (!back.has(a)) { back.add(a); stk.push(a); } }
+      const trapped = {}; seen.forEach(k => { if (!back.has(k)) { const a = +k.split(':')[0]; trapped[a] = (trapped[a] || 0) + 1; } });
+      const per = {}; seen.forEach(k => { const [a, x, y] = k.split(':').map(Number); (per[a] = per[a] || []).push(x + ',' + y); });
+      return { trapped, per, gems: got.size + '/' + TOTAL, exitReached: exitOk, roomsReached: rooms.size + '/' + NR, unreached, missing, passes };
     }
 
     reset();
