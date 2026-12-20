@@ -1,4 +1,5 @@
-// Midnight Manor: wander a haunted house of connected rooms, collect every gem, then reach the bedroom door.
+// Midnight Manor: a haunted house of 50 connected rooms. Collect every gem, then reach the master bedroom.
+// Whole wings are sealed by gem-locked gates until you have collected enough. Progress is saved on your device.
 // Uses the same physics as Deep Dig (shared via Arcade.platform). Original game, art and rooms.
 // Controls: LEFT/RIGHT walk (walk up and down stairs), JUMP leaps - the direction is fixed at take-off.
 (() => {
@@ -6,63 +7,117 @@
   const PL = A.platform;
   if (!PL) return;                                       // needs deepdig.js loaded first
   const { stepPlayer, spikeHit, T, COLS, ROWS, OY, PW, PH, STEP } = PL;
-  const MW = 3, MH = 2, RH = ROWS * T;                   // map is 3 rooms wide, 2 high
+  const MW = 10, MH = 5, RH = ROWS * T, NR = MW * MH;
+  const SAVE = 'arcade.midnight.save2';
+
+  const NAMES = [
+    'DUSTY ATTIC', 'THE BELFRY', 'CLOCK TOWER', 'THE ORRERY', 'STAR CHAMBER', 'MOONLIT LANDING', 'WEATHERVANE ROOM', 'GARGOYLE WALK', 'CROW ROOST', 'MASTER BEDROOM',
+    'THE NURSERY', 'TOY CUPBOARD', 'PORTRAIT GALLERY', 'THE LIBRARY', 'THE STUDY', 'MAP ROOM', 'TROPHY ROOM', 'THE ARMOURY', 'THE CHAPEL', 'BELL RINGERS LOFT',
+    'SERVANTS STAIRS', 'LINEN ROOM', 'THE PANTRY', 'THE KITCHEN', 'THE GREAT HALL', 'DINING ROOM', 'CONSERVATORY', 'THE BALLROOM', 'MUSIC ROOM', 'SMOKING ROOM',
+    'COAL HOLE', 'BOOT ROOM', 'THE SCULLERY', 'BUTLERS PANTRY', 'WINE CELLAR', 'THE LARDER', 'ICE HOUSE', 'THE LAUNDRY', 'BOILER ROOM', 'POTTING SHED',
+    'THE CRYPT', 'BONE VAULT', 'SPIDER TUNNEL', 'THE DUNGEON', 'ECHO CAVERN', 'FLOODED PASSAGE', 'MUSHROOM GROVE', 'SMUGGLERS COVE', 'THE DEEP WELL', 'THE SECRET VAULT'
+  ];
+  const COLORS = ['#a03a1a', '#2a6ab0', '#7a3aa0', '#1a7a4a', '#a07a1a', '#b02a5a', '#3a8a8a', '#8a5a2a'];
+  const LINK = [1, 4, 6, 8];                              // map columns with stairwells (holes) between floors
+  const GATE = { 2: 30, 6: 30, 1: 60, 7: 60, 0: 90, 8: 90 };    // boundary after column b needs this many gems
+  const bandOf = c => (c >= 3 && c <= 6) ? 0 : (c === 2 || c === 7) ? 1 : (c === 1 || c === 8) ? 2 : 3;
+  const GATE_LEVELS = [...new Set(Object.values(GATE))].sort((a, b) => a - b);
 
   const ZL = [[19, 8, 27], [15, 1, 20], [11, 7, 27], [7, 1, 20], [3, 7, 27]];     // climbing patterns that work with the jump
   const ZR = [[19, 1, 19], [15, 8, 26], [11, 1, 19], [7, 8, 26], [3, 1, 19]];
+  const ZL_ITEMS = [[24, 18], [10, 18], [3, 14], [14, 14], [24, 10], [12, 10], [3, 6], [14, 6], [24, 2], [10, 2], [6, 22]];
+  const ZR_ITEMS = [[3, 18], [17, 18], [24, 14], [12, 14], [3, 10], [15, 10], [24, 6], [12, 6], [3, 2], [16, 2], [26, 22]];
 
-  // Rooms are listed in map order: top row left to right, then bottom row.
-  // floors [row,c0,c1,char?]; put [char,row,c0,c1]; items [col,row]; chars: # brick, c crumbling, > < conveyor, ^ spikes
-  const ROOMS = [
-    { name: 'THE LOFT', col: '#a03a1a',
-      floors: ZL.slice(0, 3), put: [['c', 11, 10, 20]],
-      items: [[24, 18], [3, 14], [24, 10], [12, 10]],
-      nasties: [{ k: 'h', r: 18, c0: 21, c1: 26, sp: 24 }, { k: 'h', r: 10, c0: 21, c1: 26, sp: 28 }] },
-    { name: 'THE BELFRY', col: '#2a6ab0', hole: [22, 25],
-      floors: ZR.slice(0, 3),
-      items: [[10, 18], [22, 14], [6, 10], [3, 22]],
-      nasties: [{ k: 'v', c: 12, r0: 20, r1: 22, sp: 30 }, { k: 'v', c: 14, r0: 16, r1: 18, sp: 34 }] },
-    { name: 'THE LIBRARY', col: '#7a3aa0',
-      floors: ZL.slice(0, 4), put: [['<', 19, 12, 26], ['>', 15, 4, 16]],
-      items: [[24, 18], [3, 14], [24, 10], [3, 6]],
-      nasties: [{ k: 'h', r: 18, c0: 22, c1: 26, sp: 30 }, { k: 'h', r: 10, c0: 22, c1: 26, sp: 34 }] },
-    { name: 'THE KITCHEN', col: '#1a7a4a',
-      floors: [[19, 4, 19], [15, 10, 26], [11, 1, 17]],
-      put: [['#', 22, 18, 25], ['#', 21, 18, 23], ['#', 20, 18, 21], ['#', 19, 18, 19], ['^', 18, 6, 7]],
-      items: [[24, 21], [4, 18], [24, 14], [5, 10]],
-      nasties: [{ k: 'h', r: 14, c0: 18, c1: 25, sp: 26 }] },
-    { name: 'THE GREAT HALL', col: '#a07a1a',
-      floors: ZL, exit: [10, 1],
-      items: [[24, 18], [24, 10], [24, 2], [4, 22]],
-      nasties: [{ k: 'h', r: 18, c0: 21, c1: 26, sp: 24 }, { k: 'h', r: 10, c0: 21, c1: 26, sp: 28 }] },
-    { name: 'THE CELLAR', col: '#b02a5a',
-      floors: [[19, 9, 16], [15, 17, 27], [11, 4, 20], [7, 14, 27]],
-      put: [['#', 22, 3, 10], ['#', 21, 5, 10], ['#', 20, 7, 10], ['#', 19, 9, 10], ['c', 15, 20, 26], ['^', 22, 19, 21]],
-      items: [[13, 18], [24, 14], [8, 10], [24, 6]],
-      nasties: [{ k: 'h', r: 10, c0: 5, c1: 12, sp: 24 }, { k: 'v', c: 22, r0: 8, r1: 13, sp: 30 }] }
-  ];
+  const H_ARTS = ['ghost', 'teapot', 'toast', 'barrel', 'jelly', 'teapot', 'toast'];     // things that walk or roll along a floor
+  const V_ARTS = ['bat', 'umbrella', 'spider', 'balloon'];                                  // things that bob up and down
+  function rngFor(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
   const nbr = (ri, dc, dr) => { const c = (ri % MW) + dc, r = Math.floor(ri / MW) + dr; return (c < 0 || c >= MW || r < 0 || r >= MH) ? -1 : r * MW + c; };
 
+  // ---------- room generation: a few proven blueprints, varied by hazards, items, colours ----------
+  function genRoom(ri) {
+    const c = ri % MW, r = Math.floor(ri / MW), rng = rngFor(ri * 7919 + 13), band = bandOf(c), spd = 1 + 0.12 * band;
+    const inLink = LINK.includes(c);
+    const fam = ri === 9 ? 'ZR' : inLink ? (r % 2 === 0 ? 'ZL' : 'ZR') : ['ZL', 'ZR', 'HILL', 'FA', 'FD'][Math.floor(rng() * 5)];
+    const down = inLink && r < MH - 1, v = Math.floor(rng() * 4);
+    const s = { name: NAMES[ri], col: COLORS[(c * 3 + r * 5) % COLORS.length], fam, floors: [], put: [], items: [], nasties: [] };
+    const sp = x => Math.round(x * spd);
+    const pick = a => a[Math.floor(rng() * a.length)];
+    const h = (rr, c0, c1, k) => s.nasties.push({ k: 'h', r: rr, c0, c1, sp: sp(k), art: pick(H_ARTS) });
+    const vv = (cc, r0, r1, k) => s.nasties.push({ k: 'v', c: cc, r0, r1, sp: sp(k), art: pick(V_ARTS) });
+    const bb = (c0, c1, r0, r1, k) => s.nasties.push({ k: 'b', c0, c1, r0, r1, sp: sp(k), art: 'bowl' });   // bounces around a box of open air
+    let cand;
+    if (fam === 'ZL') {
+      s.floors = ZL; cand = ZL_ITEMS; if (down) s.hole = [3, 5];
+      if (v === 1) { s.put.push(['c', 19, 10, 18], ['c', 11, 9, 19]); h(18, 21, 26, 24); }
+      else if (v === 2) { s.put.push(['<', 19, 10, 20], ['>', 15, 8, 17], ['<', 11, 9, 19]); vv(15, 20, 22, 30); vv(12, 16, 18, 36); vv(14, 12, 14, 32); }
+      else if (v === 3) { vv(15, 20, 22, 32); vv(12, 8, 10, 36); h(10, 21, 26, 28); }
+      else { h(18, 21, 26, 24); h(10, 21, 26, 28); }
+    } else if (fam === 'ZR') {
+      s.floors = ZR; cand = ZR_ITEMS; if (down) s.hole = [22, 24];
+      if (v === 1) { s.put.push(['c', 19, 9, 18], ['c', 11, 9, 18]); h(18, 1, 6, 24); }
+      else if (v === 2) { s.put.push(['>', 19, 9, 18], ['<', 15, 10, 20], ['>', 11, 9, 18]); vv(12, 20, 22, 30); vv(15, 16, 18, 36); vv(13, 12, 14, 32); }
+      else if (v === 3) { vv(12, 20, 22, 32); vv(15, 8, 10, 36); h(10, 1, 6, 28); }
+      else { h(18, 1, 6, 24); h(10, 1, 6, 28); }
+    } else if (fam === 'HILL') {
+      s.floors = [[15, 1, 8], [15, 19, 26], [11, 10, 17]];
+      s.put = [['#', 22, 3, 24], ['#', 21, 5, 22], ['#', 20, 7, 20], ['#', 19, 9, 18], ['^', 18, 14, 15]];
+      cand = [[11, 18], [17, 18], [3, 14], [6, 14], [21, 14], [24, 14], [12, 10], [15, 10]];
+      if (v === 1) { h(18, 10, 13, 24); vv(12, 12, 17, 32); }
+      else if (v === 2) { vv(12, 12, 17, 34); bb(2, 9, 2, 9, 30); }
+      else if (v === 3) { s.put.push(['>', 19, 10, 13]); h(18, 16, 17, 20); }
+      else h(18, 10, 13, 26);
+    } else if (fam === 'FA') {
+      s.floors = [[19, 3, 7], [15, 9, 13], [11, 15, 19], [7, 21, 25]];
+      s.put = [['^', 22, 16, 18], ['^', 22, 22, 24]];
+      cand = [[5, 18], [11, 14], [17, 10], [23, 6], [2, 22], [26, 22], [10, 22], [13, 22]];
+      if (v === 1) { h(22, 9, 14, 24); bb(1, 12, 2, 12, 32); }
+      else if (v === 2) { s.put.push(['>', 23, 9, 14]); vv(20, 12, 20, 36); }
+      else if (v === 3) { s.floors = [[19, 3, 7], [15, 9, 13, 'c'], [11, 15, 19, 'c'], [7, 21, 25]]; h(22, 9, 14, 22); }
+      else h(22, 9, 14, 26);
+    } else {                                                                      // FD: mirror image of FA
+      s.floors = [[19, 20, 24], [15, 14, 18], [11, 8, 12], [7, 2, 6]];
+      s.put = [['^', 22, 9, 11], ['^', 22, 3, 5]];
+      cand = [[22, 18], [16, 14], [10, 10], [4, 6], [26, 22], [1, 22], [17, 22], [13, 22]];
+      if (v === 1) { h(22, 13, 18, 24); bb(15, 26, 2, 12, 32); }
+      else if (v === 2) { s.put.push(['<', 23, 13, 18]); vv(7, 12, 20, 36); }
+      else if (v === 3) { s.floors = [[19, 20, 24], [15, 14, 18, 'c'], [11, 8, 12, 'c'], [7, 2, 6]]; h(22, 13, 18, 22); }
+      else h(22, 13, 18, 26);
+    }
+    // pick 2 or 3 gems from the candidates
+    const pool = cand.slice(); const n = 2 + (rng() < 0.5 ? 1 : 0);
+    for (let i = 0; i < n && pool.length; i++) s.items.push(pool.splice(Math.floor(rng() * pool.length), 1)[0]);
+    if (ri === 9) s.exit = [24, 21];                                              // master bedroom: the finish
+    return s;
+  }
+  const ROOMS = Array.from({ length: NR }, (_, i) => genRoom(i));
+  const START_RI = 2 * MW + 4;                                                     // the Great Hall
+  const START = { ri: START_RI, x: 6 * T + 1, y: 21 * T };
+
+  const gateNeed = (ri, side) => GATE[side === 'L' ? (ri % MW) - 1 : (ri % MW)] || 0;
   function buildGrid(ri) {
     const s = ROOMS[ri], gr = [];
     for (let r = 0; r < ROWS; r++) gr.push(new Array(COLS).fill(' '));
     for (let c = 0; c < COLS; c++) if (!(s.hole && c >= s.hole[0] && c <= s.hole[1])) gr[23][c] = '#';
     const L = nbr(ri, -1, 0) >= 0, R = nbr(ri, 1, 0) >= 0;                       // doors at floor level where a neighbour exists
-    for (let r = 0; r < 23; r++) { if (!(L && r >= 20)) gr[r][0] = '#'; if (!(R && r >= 20)) gr[r][COLS - 1] = '#'; }
+    for (let r = 0; r < 23; r++) {
+      if (!(L && r >= 20)) gr[r][0] = '#'; else if (gateNeed(ri, 'L')) gr[r][0] = 'G';
+      if (!(R && r >= 20)) gr[r][COLS - 1] = '#'; else if (gateNeed(ri, 'R')) gr[r][COLS - 1] = 'G';
+    }
     for (const [r, a, b, ch] of s.floors) for (let c = a; c <= b; c++) gr[r][c] = ch || '#';
-    for (const [ch, r, a, b] of (s.put || [])) for (let c = a; c <= b; c++) gr[r][c] = ch;
+    for (const [ch, r, a, b] of s.put) for (let c = a; c <= b; c++) gr[r][c] = ch;
     return gr;
   }
-  // tile lookup that sees into neighbouring rooms, so you can walk, fall and leap between rooms
-  function tileAt(grids, ri, c, r) {
+  // tile lookup that sees into neighbouring rooms; locked gates count as solid walls
+  function tileAt(grids, ri, c, r, gems) {
     if (r < 0) { ri = nbr(ri, 0, -1); if (ri < 0) return '#'; r += ROWS; }
     else if (r >= ROWS) { ri = nbr(ri, 0, 1); if (ri < 0) return '#'; r -= ROWS; }
     if (c < 0) { ri = nbr(ri, -1, 0); if (ri < 0) return '#'; c += COLS; }
     else if (c >= COLS) { ri = nbr(ri, 1, 0); if (ri < 0) return '#'; c -= COLS; }
-    return grids[ri][r][c];
+    const ch = grids[ri][r][c];
+    if (ch === 'G') return gems >= gateNeed(ri, c === 0 ? 'L' : 'R') ? ' ' : '#';
+    return ch;
   }
-  // switch room when the player's middle crosses an edge
-  function transit(s) {
+  function transit(s) {                                  // switch room when the player's middle crosses an edge
     const p = s.p, cx = p.x + PW / 2, cy = p.y + PH / 2; let n;
     if (cx < 0 && (n = nbr(s.ri, -1, 0)) >= 0) { s.ri = n; p.x += W; return true; }
     if (cx > W && (n = nbr(s.ri, 1, 0)) >= 0) { s.ri = n; p.x -= W; return true; }
@@ -70,33 +125,57 @@
     if (cy > RH && (n = nbr(s.ri, 0, 1)) >= 0) { s.ri = n; p.y -= RH; p.apex -= RH; return true; }
     return false;
   }
-  const TOTAL = ROOMS.reduce((n, r) => n + r.items.length, 0), START = { ri: 4, x: 3 * T + 1, y: 21 * T };
+  const TOTAL = ROOMS.reduce((n, r) => n + r.items.length, 0);
   const newBody = (x, y) => ({ x, y, vy: 0, on: true, dl: 0, face: 1, apex: y, st: true });
 
   function make() {
     const hiKey = 'midnight';
     let g, grids, p, nas, cr, acc = 0, stand = 0;
     const SK = ['.XXXXX.', 'XXXXXXX', 'X..X..X', 'XXXXXXX', '.XXXXX.', '.X.X.X.'];
-    const tile = (c, r) => tileAt(grids, g.room, c, r);
+    const gemsGot = () => g.got.reduce((n, a) => n + a.filter(Boolean).length, 0);
+    const tile = (c, r) => tileAt(grids, g.room, c, r, g.gems);
 
-    function reset() {
-      g = { state: 'title', t: 0, clock: 0, score: 0, hi: A.hiGet(hiKey), lives: 5, round: 0, room: START.ri, got: ROOMS.map(r => r.items.map(() => false)),
-        visited: new Set([START.ri]), jb: 0, deadT: 0, clearT: 0, bonus: 0, inv: 0, safe: { ...START }, count: 0 };
-      grids = ROOMS.map((_, i) => buildGrid(i)); cr = {};
-      spawnAt(START);
+    function freshState() {
+      return { state: 'title', t: 0, clock: 0, score: 0, hi: A.hiGet(hiKey), lives: 9, round: 0, room: START.ri, got: ROOMS.map(r => r.items.map(() => false)), gems: 0,
+        visited: new Set([START.ri]), jb: 0, deadT: 0, clearT: 0, bonus: 0, inv: 0, safe: { ...START }, toast: null, menu: 0, save: null };
     }
+    function reset() { const hi = g ? g.hi : A.hiGet(hiKey), sv = g ? g.save : null; g = freshState(); g.hi = hi; g.save = readSave(); grids = ROOMS.map((_, i) => buildGrid(i)); cr = {}; spawnAt(START); }
     function loadNasties() {
-      const sp = 1 + g.round * 0.18;
+      const sp = 1 + g.round * 0.15;
       nas = ROOMS[g.room].nasties.map(n => n.k === 'h'
-        ? { k: 'h', x: n.c0 * T, y: n.r * T, a: n.c0 * T, b: n.c1 * T, dir: 1, sp: n.sp * sp }
-        : { k: 'v', x: n.c * T, y: n.r0 * T, a: n.r0 * T, b: n.r1 * T, dir: 1, sp: n.sp * sp });
+        ? { k: 'h', art: n.art, x: n.c0 * T, y: n.r * T, a: n.c0 * T, b: n.c1 * T, dir: 1, sp: n.sp * sp }
+        : n.k === 'v'
+          ? { k: 'v', art: n.art, x: n.c * T, y: n.r0 * T, a: n.r0 * T, b: n.r1 * T, dir: 1, sp: n.sp * sp }
+          : { k: 'b', art: n.art, x: n.c0 * T, y: n.r0 * T, a: n.c0 * T, b: n.c1 * T, ay: n.r0 * T, by: n.r1 * T, dir: 1, dy: 1, sp: n.sp * sp });
     }
     function spawnAt(s) { g.room = s.ri; p = newBody(s.x, s.y); loadNasties(); g.visited.add(g.room); g.jb = 0; acc = 0; stand = 0; }
     function clearIn() { const pr = A.input.pressed; pr.up = pr.down = pr.left = pr.right = pr.fire = false; }
-    function start() { const hi = g.hi; reset(); g.hi = hi; g.state = 'play'; clearIn(); }
+    function toast(text) { g.toast = { text, t: 2.2 }; }
+
+    // ----- saved progress -----
+    function readSave() {
+      try {
+        const s = JSON.parse(localStorage.getItem(SAVE) || 'null'); if (!s || s.v !== 2) return null;
+        const rows = s.got.split('|'); if (rows.length !== NR || rows.some((r, i) => r.length !== ROOMS[i].items.length)) return null;
+        return s;
+      } catch (e) { return null; }
+    }
+    function writeSave() {
+      try {
+        localStorage.setItem(SAVE, JSON.stringify({ v: 2, got: g.got.map(a => a.map(x => x ? 1 : 0).join('')).join('|'), safe: g.safe, score: g.score, lives: g.lives, round: g.round, visited: [...g.visited] }));
+      } catch (e) { /* storage full or blocked: just carry on */ }
+    }
+    function clearSave() { try { localStorage.removeItem(SAVE); } catch (e) { /* ignore */ } }
+    function startNew() { clearSave(); const hi = g.hi; reset(); g.hi = hi; g.save = null; g.state = 'play'; clearIn(); }
+    function continueGame() {
+      const s = g.save, hi = g.hi; reset(); g.hi = hi; g.save = s;
+      g.got = s.got.split('|').map(r => r.split('').map(x => x === '1')); g.gems = gemsGot();
+      g.score = s.score; g.lives = Math.max(3, s.lives); g.round = s.round; g.visited = new Set(s.visited); g.safe = s.safe;
+      spawnAt(g.safe); g.inv = 1.5; g.state = 'play'; clearIn(); toast('WELCOME BACK');
+    }
     function add(n) { const b = g.score; g.score += n; if (Math.floor(b / 10000) < Math.floor(g.score / 10000)) { g.lives++; A.beep(900, .2, 'square', .06); } }
     function endGame() {
-      g.state = 'over'; g.t = 0;
+      g.state = 'over'; g.t = 0; clearSave(); g.save = null;
       A.hiSet(hiKey, Math.max(A.hiGet(hiKey), g.score));
       if (g.score > 0 && window.League) setTimeout(() => League.show('midnight-manor', 'MIDNIGHT MANOR LEAGUE', g.score), 900);
     }
@@ -104,7 +183,6 @@
       if (g.state !== 'play') return;
       g.state = 'dead'; g.deadT = 1.2; A.noise(.3, .1); A.beep(300, .4, 'sawtooth', .06, -240);
     }
-    const gemsGot = () => g.got.reduce((n, a) => n + a.filter(Boolean).length, 0);
     const exitRect = () => { const e = ROOMS[g.room].exit; return e ? { x: e[0] * T, y: e[1] * T, w: 16, h: 16 } : null; };
 
     function tick() {
@@ -113,7 +191,7 @@
       const ev = stepPlayer(p, { l: inp.left, r: inp.right, j: jump }, tile);
       if (g.jb > 0) g.jb -= STEP;
       const s = { ri: g.room, p };
-      if (transit(s)) { g.room = s.ri; g.visited.add(g.room); loadNasties(); }
+      if (transit(s)) { g.room = s.ri; g.visited.add(g.room); loadNasties(); writeSave(); }
       if (ev === 'dead') return die();
       if (g.inv > 0) g.inv -= STEP;
       // crumbling floors
@@ -126,7 +204,12 @@
       let near = false;
       for (const n of nas) {
         if (n.k === 'h') { n.x += n.dir * n.sp * STEP; if (n.x >= n.b) { n.x = n.b; n.dir = -1; } else if (n.x <= n.a) { n.x = n.a; n.dir = 1; } }
-        else { n.y += n.dir * n.sp * STEP; if (n.y >= n.b) { n.y = n.b; n.dir = -1; } else if (n.y <= n.a) { n.y = n.a; n.dir = 1; } }
+        else if (n.k === 'v') { n.y += n.dir * n.sp * STEP; if (n.y >= n.b) { n.y = n.b; n.dir = -1; } else if (n.y <= n.a) { n.y = n.a; n.dir = 1; } }
+        else {                                                            // bouncing ball: diagonal, rebounds off the edges of its box
+          n.x += n.dir * n.sp * STEP; n.y += n.dy * n.sp * 0.8 * STEP;
+          if (n.x >= n.b) { n.x = n.b; n.dir = -1; } else if (n.x <= n.a) { n.x = n.a; n.dir = 1; }
+          if (n.y >= n.by) { n.y = n.by; n.dy = -1; } else if (n.y <= n.ay) { n.y = n.ay; n.dy = 1; }
+        }
         if (Math.abs(p.x - n.x) < 22 && Math.abs(p.y + 8 - n.y) < 24) near = true;
         if (g.inv <= 0 && p.x + PW - 1 > n.x + 1 && p.x + 1 < n.x + T - 1 && p.y + PH > n.y + 1 && p.y + 2 < n.y + T - 1) return die();
       }
@@ -137,36 +220,49 @@
       // gems
       ROOMS[g.room].items.forEach(([c, r], i) => {
         if (!g.got[g.room][i] && p.x < c * T + T && p.x + PW > c * T && p.y < r * T + T && p.y + PH > r * T) {
-          g.got[g.room][i] = true; add(100); A.beep(1000, .08, 'square', .06); setTimeout(() => A.beep(1400, .1, 'square', .06), 80);
+          g.got[g.room][i] = true; const before = g.gems; g.gems = gemsGot(); add(100);
+          A.beep(1000, .08, 'square', .06); setTimeout(() => A.beep(1400, .1, 'square', .06), 80);
+          if (GATE_LEVELS.some(n => before < n && g.gems >= n)) { toast('A GATE HAS OPENED!'); setTimeout(() => A.beep(500, .25, 'square', .06, 500), 200); }
+          else if (Math.floor(g.gems / 20) > Math.floor(before / 20)) { g.lives++; toast('EXTRA LIFE!'); }
+          writeSave();
         }
       });
-      // bedroom door
+      // master bedroom door
       const e = exitRect();
-      if (e && gemsGot() === TOTAL && p.x + PW / 2 > e.x && p.x + PW / 2 < e.x + e.w && p.y + PH / 2 > e.y && p.y + PH / 2 < e.y + e.h + 2) {
-        g.bonus = 2000 + g.lives * 100; add(g.bonus); g.state = 'clear'; g.clearT = 2.4;
-        A.beep(660, .12, 'square', .06); setTimeout(() => A.beep(880, .12, 'square', .06), 120); setTimeout(() => A.beep(1320, .2, 'square', .06), 240);
+      if (e && p.x + PW / 2 > e.x && p.x + PW / 2 < e.x + e.w && p.y + PH / 2 > e.y && p.y + PH / 2 < e.y + e.h + 2) {
+        if (g.gems === TOTAL) {
+          g.bonus = 5000 + g.lives * 100; add(g.bonus); g.state = 'clear'; g.clearT = 2.6;
+          A.beep(660, .12, 'square', .06); setTimeout(() => A.beep(880, .12, 'square', .06), 120); setTimeout(() => A.beep(1320, .2, 'square', .06), 240);
+        } else if (!g.toast || g.toast.t < 1.4) toast((TOTAL - g.gems) + ' GEMS STILL TO FIND');
       }
     }
 
     function update(dt) {
       dt = Math.min(dt, 0.05); g.t += dt; g.clock += dt;
       const pr = A.input.pressed;
-      if (g.state === 'title' || g.state === 'over') {
-        if (g.state === 'over' && g.t < 1) { pr.fire = false; return; }
-        if (pr.fire) { pr.fire = false; start(); }
+      if (g.toast) { g.toast.t -= dt; if (g.toast.t <= 0) g.toast = null; }
+      if (g.state === 'title') {
+        if (g.save && (pr.left || pr.right)) { g.menu = 1 - g.menu; A.beep(600, .04, 'square', .04); }
+        pr.up = pr.down = pr.left = pr.right = false;
+        if (pr.fire) { pr.fire = false; if (g.save && g.menu === 0) continueGame(); else startNew(); }
+        return;
+      }
+      if (g.state === 'over') {
+        if (g.t < 1) { pr.fire = false; return; }
+        if (pr.fire) { pr.fire = false; startNew(); }
         pr.up = pr.down = pr.left = pr.right = false;
         return;
       }
       if (g.state === 'dead') {
         g.deadT -= dt;
-        if (g.deadT <= 0) { g.lives--; if (g.lives <= 0) endGame(); else { g.state = 'play'; spawnAt(g.safe); g.inv = 1.5; clearIn(); } }
+        if (g.deadT <= 0) { g.lives--; if (g.lives <= 0) endGame(); else { g.state = 'play'; spawnAt(g.safe); g.inv = 1.5; clearIn(); writeSave(); } }
         return;
       }
       if (g.state === 'clear') {
         g.clearT -= dt;
         if (g.clearT <= 0) {
-          g.round++; g.got = ROOMS.map(r => r.items.map(() => false)); grids = ROOMS.map((_, i) => buildGrid(i)); cr = {}; g.safe = { ...START };
-          g.state = 'play'; spawnAt(START); g.inv = 1.5; clearIn();
+          g.round++; g.got = ROOMS.map(r => r.items.map(() => false)); g.gems = 0; grids = ROOMS.map((_, i) => buildGrid(i)); cr = {}; g.safe = { ...START }; g.visited = new Set([START.ri]);
+          g.state = 'play'; spawnAt(START); g.inv = 1.5; clearIn(); writeSave(); toast('NIGHT ' + (g.round + 1) + ' BEGINS');
         }
         return;
       }
@@ -178,11 +274,15 @@
 
     // ---------- drawing ----------
     function drawTile(ctx, ch, x, y, col, c, r) {
-      const solid = q => q === '#' || q === 'c' || q === '>' || q === '<';
+      const solid = q => q === '#' || q === 'c' || q === '>' || q === '<' || q === 'G';
       if (ch === '#') {
         ctx.fillStyle = col; ctx.fillRect(x, y, T, T);
         ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillRect(x, y + 3, T, 1); ctx.fillRect(x, y + 7, T, 1); ctx.fillRect(x + ((r & 1) ? 2 : 6), y, 1, 3); ctx.fillRect(x + ((r & 1) ? 6 : 2), y + 4, 1, 3);
         if (!solid(grids[g.room][r - 1] ? grids[g.room][r - 1][c] : '#')) { ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(x, y, T, 1); }
+      } else if (ch === 'G') {
+        if (g.gems >= gateNeed(g.room, c === 0 ? 'L' : 'R')) return;
+        ctx.fillStyle = '#601010'; ctx.fillRect(x, y, T, T); ctx.fillStyle = P.mag; ctx.fillRect(x + 1, y, 1, T); ctx.fillRect(x + 4, y, 1, T); ctx.fillRect(x + 7, y, 1, T);
+        ctx.fillStyle = '#000'; ctx.fillRect(x, y + 3, T, 1);
       } else if (ch === 'c') {
         const t = cr[g.room + ',' + c + ',' + r], k = t === undefined ? 0 : t > 0.45 ? 2 : t > 0.2 ? 1 : 0, h = [8, 6, 3][k];
         ctx.fillStyle = '#c8a050'; ctx.fillRect(x, y, T, h);
@@ -200,7 +300,7 @@
     function person(ctx, x, y, face, frame, air) {                        // the night watchman
       ctx.fillStyle = P.mag; ctx.fillRect(x + 1, y, 6, 3); ctx.fillRect(x, y + 2, 8, 1);
       ctx.fillStyle = P.white; ctx.fillRect(x + 2, y + 3, 4, 3);
-      ctx.fillStyle = '#000'; ctx.fillRect(face > 0 ? x + 5 : x + 2, y + 4, 1, 1); ctx.fillRect(face > 0 ? x + 3 : x + 3, y + 5, 3, 1);
+      ctx.fillStyle = '#000'; ctx.fillRect(face > 0 ? x + 5 : x + 2, y + 4, 1, 1); ctx.fillRect(x + 3, y + 5, 3, 1);
       ctx.fillStyle = P.yel; ctx.fillRect(x + 1, y + 6, 6, 5);
       ctx.fillStyle = P.white; ctx.fillRect(face > 0 ? x + 6 : x, y + 7 + (frame & 1), 2, 2);
       ctx.fillStyle = P.cyan;
@@ -208,15 +308,72 @@
       else { ctx.fillRect(x, y + 11, 3, 3); ctx.fillRect(x + 5, y + 11, 3, 3); }
     }
     function nasty(ctx, n, x, y) {
-      const f = Math.floor(g.clock * 6) & 1;
-      if (n.k === 'h') {                                                   // ghost
-        ctx.fillStyle = P.white; ctx.fillRect(x + 1, y + 1, 6, 6); ctx.fillRect(x + 2, y, 4, 1);
-        ctx.fillRect(x + 1, y + 7, 2, 1); ctx.fillRect(x + 5, y + 7, 2, 1); if (f) ctx.fillRect(x + 3, y + 7, 2, 1);
-        ctx.fillStyle = '#000'; ctx.fillRect(x + 2, y + 2, 1, 2); ctx.fillRect(x + 5, y + 2, 1, 2);
-      } else {                                                             // bat
-        ctx.fillStyle = P.mag; ctx.fillRect(x + 3, y + 2, 2, 4);
-        if (f) { ctx.fillRect(x, y + 1, 3, 2); ctx.fillRect(x + 5, y + 1, 3, 2); } else { ctx.fillRect(x, y + 4, 3, 2); ctx.fillRect(x + 5, y + 4, 3, 2); }
-        ctx.fillStyle = P.yel; ctx.fillRect(x + 3, y + 3, 1, 1); ctx.fillRect(x + 4, y + 3, 1, 1);
+      const f = Math.floor(g.clock * 6) & 1, fwd = n.dir > 0, t = g.clock;
+      switch (n.art) {
+        case 'teapot': {                                                   // a little teapot that hops along
+          const hy = y - Math.round(Math.abs(Math.sin(t * 7)) * 2);
+          ctx.fillStyle = P.cyan; ctx.fillRect(x + 1, hy + 3, 5, 4); ctx.fillRect(x + 2, hy + 2, 3, 1);
+          ctx.fillStyle = P.white; ctx.fillRect(x + 3, hy + 1, 1, 1); ctx.fillRect(fwd ? x + 6 : x, hy + 3, 1, 2); ctx.fillRect(fwd ? x : x + 6, hy + 4, 1, 2);
+          ctx.fillStyle = '#000'; ctx.fillRect(x + (fwd ? 4 : 2), hy + 4, 1, 1);
+          ctx.fillStyle = P.cyan; ctx.fillRect(x + (f ? 1 : 2), y + 7, 1, 1); ctx.fillRect(x + (f ? 5 : 4), y + 7, 1, 1);
+          break;
+        }
+        case 'toast': {                                                    // marching toast
+          ctx.fillStyle = '#8a5a1a'; ctx.fillRect(x + 1, y, 6, 7); ctx.fillRect(x, y + 1, 8, 2);
+          ctx.fillStyle = '#e8c070'; ctx.fillRect(x + 2, y + 2, 4, 4);
+          ctx.fillStyle = '#000'; ctx.fillRect(x + 2, y + 3, 1, 1); ctx.fillRect(x + 5, y + 3, 1, 1); ctx.fillRect(x + 3, y + 5, 2, 1);
+          ctx.fillStyle = P.white; ctx.fillRect(x + (f ? 1 : 2), y + 7, 2, 1); ctx.fillRect(x + (f ? 5 : 4), y + 7, 2, 1);
+          break;
+        }
+        case 'barrel': {                                                   // rolling barrel
+          ctx.fillStyle = '#a06a2a'; ctx.fillRect(x + 1, y + 1, 6, 7); ctx.fillRect(x, y + 2, 8, 5);
+          ctx.fillStyle = '#4a2a0a'; ctx.fillRect(x, y + 2, 8, 1); ctx.fillRect(x, y + 6, 8, 1);
+          ctx.fillStyle = '#c08a4a'; ctx.fillRect(x + ((Math.floor(t * 12) & 3) * 2), y + 3, 1, 3);
+          break;
+        }
+        case 'jelly': {                                                    // wobbling jelly
+          const w = f ? 7 : 6;
+          ctx.fillStyle = P.green; ctx.fillRect(x + 4 - Math.floor(w / 2), y + 3, w, 5); ctx.fillRect(x + 2, y + 2, 4, 1);
+          ctx.fillStyle = '#000'; ctx.fillRect(x + 2, y + 4, 1, 1); ctx.fillRect(x + 5, y + 4, 1, 1);
+          ctx.fillStyle = P.white; ctx.fillRect(x + 3, y + 3, 1, 1);
+          break;
+        }
+        case 'umbrella': {                                                 // swooping umbrella that opens and shuts
+          ctx.fillStyle = P.yel;
+          if (f) { ctx.fillRect(x + 2, y + 1, 4, 1); ctx.fillRect(x + 1, y + 2, 6, 1); ctx.fillRect(x, y + 3, 8, 1); ctx.fillRect(x + 4, y + 4, 1, 3); ctx.fillRect(x + 3, y + 7, 1, 1); }
+          else { ctx.fillRect(x + 3, y, 2, 1); ctx.fillRect(x + 3, y + 1, 2, 5); ctx.fillRect(x + 4, y + 6, 1, 1); ctx.fillRect(x + 3, y + 7, 1, 1); }
+          break;
+        }
+        case 'spider': {                                                   // spider dangling on a thread
+          ctx.fillStyle = P.dim; ctx.fillRect(x + 4, n.a - 2, 1, Math.max(0, y - n.a + 3));
+          ctx.fillStyle = P.mag; ctx.fillRect(x + 2, y + 2, 4, 3);
+          ctx.fillStyle = P.white; ctx.fillRect(x + 3, y + 3, 1, 1); ctx.fillRect(x + 5, y + 3, 1, 1);
+          ctx.fillStyle = P.mag; ctx.fillRect(x, y + (f ? 1 : 3), 2, 1); ctx.fillRect(x + 6, y + (f ? 1 : 3), 2, 1); ctx.fillRect(x, y + (f ? 5 : 4), 2, 1); ctx.fillRect(x + 6, y + (f ? 5 : 4), 2, 1);
+          break;
+        }
+        case 'balloon': {                                                  // drifting red balloon
+          ctx.fillStyle = '#ff3333'; ctx.fillRect(x + 2, y, 4, 1); ctx.fillRect(x + 1, y + 1, 6, 4); ctx.fillRect(x + 2, y + 5, 4, 1);
+          ctx.fillStyle = P.white; ctx.fillRect(x + 2, y + 1, 1, 1);
+          ctx.fillStyle = P.dim; ctx.fillRect(x + 4, y + 6, 1, 2);
+          break;
+        }
+        case 'bowl': {                                                     // bouncing bowling ball
+          ctx.fillStyle = P.white; ctx.fillRect(x + 2, y, 4, 8); ctx.fillRect(x, y + 2, 8, 4); ctx.fillRect(x + 1, y + 1, 6, 6);
+          ctx.fillStyle = '#222'; ctx.fillRect(x + 2, y + 1, 4, 6); ctx.fillRect(x + 1, y + 2, 6, 4);
+          ctx.fillStyle = P.white; const o = Math.floor(t * 6) & 1; ctx.fillRect(x + 3 + o, y + 2, 1, 1); ctx.fillRect(x + 4 + o, y + 3, 1, 1); ctx.fillRect(x + 3 + o, y + 4, 1, 1);
+          break;
+        }
+        case 'bat': {
+          ctx.fillStyle = P.mag; ctx.fillRect(x + 3, y + 2, 2, 4);
+          if (f) { ctx.fillRect(x, y + 1, 3, 2); ctx.fillRect(x + 5, y + 1, 3, 2); } else { ctx.fillRect(x, y + 4, 3, 2); ctx.fillRect(x + 5, y + 4, 3, 2); }
+          ctx.fillStyle = P.yel; ctx.fillRect(x + 3, y + 3, 1, 1); ctx.fillRect(x + 4, y + 3, 1, 1);
+          break;
+        }
+        default: {                                                         // ghost
+          ctx.fillStyle = P.white; ctx.fillRect(x + 1, y + 1, 6, 6); ctx.fillRect(x + 2, y, 4, 1);
+          ctx.fillRect(x + 1, y + 7, 2, 1); ctx.fillRect(x + 5, y + 7, 2, 1); if (f) ctx.fillRect(x + 3, y + 7, 2, 1);
+          ctx.fillStyle = '#000'; ctx.fillRect(x + 2, y + 2, 1, 2); ctx.fillRect(x + 5, y + 2, 1, 2);
+        }
       }
     }
     function gem(ctx, x, y) {
@@ -230,9 +387,11 @@
       ctx.save(); ctx.translate(0, OY);
       ctx.fillStyle = '#05051a'; ctx.fillRect(0, 0, W, RH);
       for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) { const ch = gr[r][c]; if (ch !== ' ') drawTile(ctx, ch, c * T, r * T, s.col, c, r); }
+      // gate labels: how many gems each locked gate wants
+      for (const side of ['L', 'R']) { const need = nbr(g.room, side === 'L' ? -1 : 1, 0) >= 0 ? gateNeed(g.room, side) : 0; if (need && g.gems < need) A.text(ctx, String(need), side === 'L' ? 2 : W - 2 - String(need).length * 4 + 1, 20 * T - 9, P.yel); }
       s.items.forEach(([c, r], i) => { if (!g.got[g.room][i]) gem(ctx, c * T, r * T); });
       const e = exitRect();
-      if (e) { const on = gemsGot() === TOTAL, fl = on && ((g.clock * 6) | 0) % 2;
+      if (e) { const on = g.gems === TOTAL, fl = on && ((g.clock * 6) | 0) % 2;
         ctx.fillStyle = on ? (fl ? P.white : P.cyan) : P.dim; ctx.fillRect(e.x, e.y, 16, 2); ctx.fillRect(e.x, e.y, 2, 16); ctx.fillRect(e.x + 14, e.y, 2, 16);
         if (on) { ctx.fillStyle = fl ? P.cyan : P.mag; ctx.fillRect(e.x + 3, e.y + 3, 10, 13); ctx.fillStyle = P.yel; ctx.fillRect(e.x + 11, e.y + 10, 2, 2); } }
       for (const n of nas) nasty(ctx, n, Math.round(n.x), Math.round(n.y));
@@ -248,90 +407,99 @@
       A.text(ctx, 'LIVES ' + Math.max(0, g.lives), W - 6, 5, P.white, 1, 'right');
       ctx.fillStyle = s.col; ctx.fillRect(0, 209, W, 9);
       A.text(ctx, s.name, W / 2, 211, P.yel, 1, 'center');
-      A.text(ctx, 'GEMS ' + gemsGot() + '/' + TOTAL, 4, 224, P.cyan);
+      A.text(ctx, 'GEMS ' + g.gems + '/' + TOTAL, 4, 224, P.cyan);
       A.text(ctx, 'NIGHT ' + (g.round + 1), 4, 238, P.white);
-      if (gemsGot() === TOTAL && ((g.clock * 2) | 0) % 2 === 0) A.text(ctx, 'FIND THE BEDROOM DOOR', W / 2, 224, P.mag, 1, 'center');
-      // little map
-      for (let i = 0; i < MW * MH; i++) {
-        const mx = W - 40 + (i % MW) * 12, my = 224 + Math.floor(i / MW) * 8;
-        ctx.fillStyle = i === g.room ? P.yel : g.visited.has(i) ? P.dim : '#0a0a22'; ctx.fillRect(mx, my, 10, 6);
+      if (g.gems === TOTAL && ((g.clock * 2) | 0) % 2 === 0) A.text(ctx, 'GO TO THE MASTER BEDROOM', W / 2, 231, P.mag, 1, 'center');
+      // little map: yellow = you, bright = visited
+      for (let i = 0; i < NR; i++) {
+        const mx = W - 54 + (i % MW) * 5, my = 222 + Math.floor(i / MW) * 4;
+        ctx.fillStyle = i === g.room ? P.yel : i === 9 ? (g.visited.has(i) ? P.mag : '#401030') : g.visited.has(i) ? P.cyan : '#12123a'; ctx.fillRect(mx, my, 4, 3);
       }
-      if (g.state === 'clear') { ctx.fillStyle = 'rgba(0,0,16,.8)'; ctx.fillRect(24, 96, W - 48, 52); A.text(ctx, 'SWEET DREAMS!', W / 2, 104, P.yel, 2, 'center'); A.text(ctx, 'BONUS ' + g.bonus, W / 2, 124, P.white, 1, 'center'); A.text(ctx, 'NIGHT ' + (g.round + 2) + ' BEGINS', W / 2, 134, P.cyan, 1, 'center'); }
+      if (g.toast) { ctx.fillStyle = 'rgba(0,0,16,.85)'; ctx.fillRect(20, 92, W - 40, 20); A.text(ctx, g.toast.text, W / 2, 99, P.yel, 1, 'center'); }
+      if (g.state === 'clear') { ctx.fillStyle = 'rgba(0,0,16,.85)'; ctx.fillRect(24, 96, W - 48, 52); A.text(ctx, 'SWEET DREAMS!', W / 2, 104, P.yel, 2, 'center'); A.text(ctx, 'BONUS ' + g.bonus, W / 2, 124, P.white, 1, 'center'); A.text(ctx, 'NIGHT ' + (g.round + 2) + ' BEGINS', W / 2, 134, P.cyan, 1, 'center'); }
 
       if (g.state === 'title') {
-        ctx.fillStyle = 'rgba(0,0,16,.88)'; ctx.fillRect(10, 36, W - 20, 168);
-        A.text(ctx, 'MIDNIGHT', W / 2, 46, P.yel, 3, 'center');
-        A.text(ctx, 'MANOR', W / 2, 72, P.mag, 3, 'center');
-        A.text(ctx, 'COLLECT EVERY GEM IN', W / 2, 104, P.cyan, 1, 'center');
-        A.text(ctx, 'THE HAUNTED HOUSE', W / 2, 116, P.cyan, 1, 'center');
-        A.text(ctx, 'THEN FIND THE BEDROOM DOOR', W / 2, 128, P.cyan, 1, 'center');
-        A.text(ctx, 'LEFT RIGHT: WALK + STAIRS', W / 2, 148, P.green, 1, 'center');
-        A.text(ctx, 'JUMP: LEAP - PICK YOUR', W / 2, 160, P.green, 1, 'center');
-        A.text(ctx, 'DIRECTION BEFORE YOU GO', W / 2, 172, P.green, 1, 'center');
-        if (((g.t * 2) | 0) % 2 === 0) A.text(ctx, 'TAP OR PRESS FIRE', W / 2, 190, P.yel, 1, 'center');
+        ctx.fillStyle = 'rgba(0,0,16,.9)'; ctx.fillRect(8, 30, W - 16, 176);
+        A.text(ctx, 'MIDNIGHT', W / 2, 38, P.yel, 3, 'center');
+        A.text(ctx, 'MANOR', W / 2, 64, P.mag, 3, 'center');
+        A.text(ctx, '50 ROOMS - ' + TOTAL + ' GEMS', W / 2, 94, P.cyan, 1, 'center');
+        A.text(ctx, 'GATES OPEN AS YOU COLLECT', W / 2, 106, P.cyan, 1, 'center');
+        A.text(ctx, 'THEN REACH THE MASTER BEDROOM', W / 2, 118, P.cyan, 1, 'center');
+        A.text(ctx, 'LEFT RIGHT: WALK + STAIRS', W / 2, 136, P.green, 1, 'center');
+        A.text(ctx, 'JUMP: PICK YOUR DIRECTION FIRST', W / 2, 148, P.green, 1, 'center');
+        if (g.save) {
+          const sel = g.menu; const gm = g.save.got.split('|').join('').split('').filter(x => x === '1').length;
+          A.text(ctx, (sel === 0 ? '> ' : '  ') + 'CONTINUE ' + gm + '/' + TOTAL, W / 2, 168, sel === 0 ? P.yel : P.dim, 1, 'center');
+          A.text(ctx, (sel === 1 ? '> ' : '  ') + 'NEW GAME', W / 2, 180, sel === 1 ? P.yel : P.dim, 1, 'center');
+          A.text(ctx, 'LEFT RIGHT CHOOSE - FIRE GO', W / 2, 194, P.white, 1, 'center');
+        } else if (((g.t * 2) | 0) % 2 === 0) A.text(ctx, 'TAP OR PRESS FIRE', W / 2, 176, P.yel, 1, 'center');
       }
       if (g.state === 'over') {
         ctx.fillStyle = 'rgba(0,0,16,.85)'; ctx.fillRect(14, 96, W - 28, 100);
         A.text(ctx, 'GAME OVER', W / 2, 108, P.mag, 3, 'center');
         A.text(ctx, 'SCORE ' + g.score, W / 2, 140, P.white, 1, 'center');
-        if (g.score >= g.hi && g.score > 0) A.text(ctx, 'NEW HI-SCORE!', W / 2, 152, P.yel, 1, 'center');
-        if (g.t > 1 && ((g.t * 2) | 0) % 2 === 0) A.text(ctx, 'TAP OR FIRE TO RETRY', W / 2, 172, P.cyan, 1, 'center');
+        A.text(ctx, g.gems + ' GEMS - ' + g.visited.size + ' ROOMS', W / 2, 152, P.cyan, 1, 'center');
+        if (g.score >= g.hi && g.score > 0) A.text(ctx, 'NEW HI-SCORE!', W / 2, 164, P.yel, 1, 'center');
+        if (g.t > 1 && ((g.t * 2) | 0) % 2 === 0) A.text(ctx, 'TAP OR FIRE TO RETRY', W / 2, 180, P.cyan, 1, 'center');
       }
     }
 
-    // ---------- bot check: walk and leap through the whole manor, can every gem and the bedroom door be reached? ----------
+    // ---------- bot check: walk and leap through the whole manor, opening gates as the gem count allows ----------
     function verify() {
       const gs = ROOMS.map((_, i) => buildGrid(i));
-      const tl = ri => (c, r) => tileAt(gs, ri, c, r);
-      const got = new Set(); let exitOk = false;
-      const touch = st => {
-        const q = st.p;
-        ROOMS[st.ri].items.forEach(([c, r], i) => { if (q.x < c * T + T && q.x + PW > c * T && q.y < r * T + T && q.y + PH > r * T) got.add(st.ri + ':' + i); });
-        const ex = ROOMS[st.ri].exit; if (ex && Math.abs(q.x + PW / 2 - (ex[0] * T + 8)) < 8 && Math.abs(q.y + PH / 2 - (ex[1] * T + 8)) < 10) exitOk = true;
-      };
-      const seen = new Set(), queue = [];
-      const key = (ri, x, y) => ri + ':' + Math.round(x) + ':' + Math.round(y);
-      const push = st => { const k = key(st.ri, st.p.x, st.p.y); if (!seen.has(k)) { seen.add(k); queue.push([st.ri, Math.round(st.p.x), Math.round(st.p.y)]); } };
-      const adv = (st, inp) => { const ev = stepPlayer(st.p, inp, tl(st.ri)); transit(st); return ev; };
-      const fly = st => {
-        for (let f = 0; f < 500; f++) {
-          const ev = adv(st, { l: false, r: false, j: false });
-          if (spikeHit(st.p, tl(st.ri))) return; touch(st);
-          if (ev === 'dead') return;
-          if (st.p.on) { push(st); return; }
+      const got = new Set(); let exitOk = false, seen = new Set(); const passes = [];
+      let known = 0;
+      for (let pass = 0; pass < 12; pass++) {
+        const gems = known, tl = ri => (c, r) => tileAt(gs, ri, c, r, gems);
+        const touch = st => {
+          const q = st.p;
+          ROOMS[st.ri].items.forEach(([c, r], i) => { if (q.x < c * T + T && q.x + PW > c * T && q.y < r * T + T && q.y + PH > r * T) got.add(st.ri + ':' + i); });
+          const ex = ROOMS[st.ri].exit; if (ex && Math.abs(q.x + PW / 2 - (ex[0] * T + 8)) < 8 && Math.abs(q.y + PH / 2 - (ex[1] * T + 8)) < 10) exitOk = true;
+        };
+        seen = new Set(); const queue = [];
+        const key = (ri, x, y) => ri + ':' + Math.round(x) + ':' + Math.round(y);
+        const push = st => { const k = key(st.ri, st.p.x, st.p.y); if (!seen.has(k)) { seen.add(k); queue.push([st.ri, Math.round(st.p.x), Math.round(st.p.y)]); } };
+        const adv = (st, inp) => { const ev = stepPlayer(st.p, inp, tl(st.ri)); transit(st); return ev; };
+        const fly = st => {
+          for (let f = 0; f < 500; f++) {
+            const ev = adv(st, { l: false, r: false, j: false });
+            if (spikeHit(st.p, tl(st.ri))) return; touch(st);
+            if (ev === 'dead') return;
+            if (st.p.on) { push(st); return; }
+          }
+        };
+        push({ ri: START.ri, p: newBody(START.x, START.y) });
+        let steps = 0;
+        while (queue.length && steps++ < 400000) {
+          const [ri, x, y] = queue.shift(), base = { ri, p: newBody(x, y) };
+          touch(base);
+          for (const d of [-1, 1]) {
+            const st = { ri, p: newBody(x, y) };
+            for (let f = 0; f < 4; f++) { adv(st, { l: d < 0, r: d > 0, j: false }); if (!st.p.on || st.ri !== ri || st.p.y !== y || Math.abs(st.p.x - x) >= 1) break; }
+            if (Math.abs(st.p.x - x) < 1 && st.p.y === y && st.ri === ri && st.p.on) continue;       // blocked
+            if (spikeHit(st.p, tl(st.ri))) continue; touch(st);
+            if (st.p.on) push(st); else fly(st);
+          }
+          for (const d of [-1, 0, 1]) {
+            const st = { ri, p: newBody(x, y) };
+            if (adv(st, { l: d < 0, r: d > 0, j: true }) === 'dead') continue;
+            if (spikeHit(st.p, tl(st.ri))) continue; touch(st); fly(st);
+          }
         }
-      };
-      push({ ri: START.ri, p: newBody(START.x, START.y) });
-      let steps = 0;
-      while (queue.length && steps++ < 80000) {
-        const [ri, x, y] = queue.shift(), base = { ri, p: newBody(x, y) };
-        touch(base);
-        for (const d of [-1, 1]) {
-          const st = { ri, p: newBody(x, y) };
-          for (let f = 0; f < 4; f++) { adv(st, { l: d < 0, r: d > 0, j: false }); if (!st.p.on || st.ri !== ri || st.p.y !== y || Math.abs(st.p.x - x) >= 1) break; }
-          if (Math.abs(st.p.x - x) < 1 && st.p.y === y && st.ri === ri && st.p.on) continue;       // blocked
-          if (spikeHit(st.p, tl(st.ri))) continue; touch(st);
-          if (st.p.on) push(st); else fly(st);
-        }
-        for (const d of [-1, 0, 1]) {
-          const st = { ri, p: newBody(x, y) };
-          if (adv(st, { l: d < 0, r: d > 0, j: true }) === 'dead') continue;
-          if (spikeHit(st.p, tl(st.ri))) continue; touch(st); fly(st);
-        }
+        passes.push({ gatesOpenAt: gems, gemsAfter: got.size, states: seen.size });
+        if (got.size === known) break; known = got.size;
       }
-      const byRoom = ROOMS.map((r, i) => r.name + ' ' + r.items.filter((_, k) => got.has(i + ':' + k)).length + '/' + r.items.length);
       const rooms = new Set(); seen.forEach(k => rooms.add(+k.split(':')[0]));
-      const missing = []; ROOMS.forEach((r, i) => r.items.forEach((it, k) => { if (!got.has(i + ':' + k)) missing.push(r.name + ' ' + it.join(',')); }));
-      const floors = {}; seen.forEach(k => { const [ri, x, y] = k.split(':').map(Number); if (ri === 3) (floors[y] = floors[y] || []).push(x); });
-      const kitchen = Object.keys(floors).map(y => y + ':' + Math.min(...floors[y]) + '-' + Math.max(...floors[y]));
-      return { gems: got.size + '/' + TOTAL, exitReached: exitOk, roomsVisited: [...rooms].sort().join(','), byRoom, missing, kitchen, states: seen.size };
+      const missing = []; ROOMS.forEach((r, i) => r.items.forEach((it, k) => { if (!got.has(i + ':' + k)) missing.push(r.name + '[' + i + '] ' + it.join(',')); }));
+      const unreached = []; for (let i = 0; i < NR; i++) if (!rooms.has(i)) unreached.push(i + ' ' + ROOMS[i].name);
+      return { gems: got.size + '/' + TOTAL, exitReached: exitOk, roomsReached: rooms.size + '/' + NR, unreached, missing, passes };
     }
 
     reset();
     A.debug = A.debug || {};
-    A.debug.midnight = { state: () => g, player: () => p, verify, total: TOTAL, go: ri => { g.room = ri; loadNasties(); g.visited.add(ri); }, grids: () => grids, rooms: ROOMS };
+    A.debug.midnight = { state: () => g, player: () => p, verify, total: TOTAL, rooms: ROOMS, go: ri => { g.room = ri; loadNasties(); g.visited.add(ri); }, grids: () => grids, tileAt };
     return { update, draw };
   }
 
-  A.games.push({ id: 'midnight', lb: 'midnight-manor', name: 'MIDNIGHT MANOR', tag: 'EXPLORE', fireLabel: 'JUMP', make });
+  A.games.push({ id: 'midnight', lb: 'midnight-manor', name: 'MIDNIGHT MANOR', tag: '50 ROOMS', fireLabel: 'JUMP', make });
 })();
