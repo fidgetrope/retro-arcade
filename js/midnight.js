@@ -155,7 +155,17 @@
     return gr;
   }
   // tile lookup that sees into neighbouring rooms; locked gates count as solid walls
-  function tileAt(grids, ri, c, r, gems) {
+  // Climbing up through a hole in the ceiling only works with a straight-up jump from right underneath it,
+  // so ordinary jumps near the top of a room bump the ceiling instead of whisking you into the room above.
+  function tileAt(grids, ri, c, r, gems, p) {
+    const q = tileAt0(grids, ri, c, r, gems);
+    if (r === -1 && p && q === ' ' && p.vy < 0) {
+      const ok = p.dl === 0 && tileAt0(grids, ri, Math.floor(p.x / T), -1, gems) === ' ' && tileAt0(grids, ri, Math.floor((p.x + PW - 0.001) / T), -1, gems) === ' ';
+      if (!ok) return '#';
+    }
+    return q;
+  }
+  function tileAt0(grids, ri, c, r, gems) {
     if (r < 0) { ri = nbr(ri, 0, -1); if (ri < 0) return '#'; r += ROWS; }
     else if (r >= ROWS) { ri = nbr(ri, 0, 1); if (ri < 0) return '#'; r -= ROWS; }
     if (c < 0) { ri = nbr(ri, -1, 0); if (ri < 0) return '#'; c += COLS; }
@@ -168,7 +178,12 @@
     const p = s.p, cx = p.x + PW / 2, cy = p.y + PH / 2; let n;
     if (cx < 0 && (n = nbr(s.ri, -1, 0)) >= 0) { s.ri = n; p.x += W; return true; }
     if (cx > W && (n = nbr(s.ri, 1, 0)) >= 0) { s.ri = n; p.x -= W; return true; }
-    if (cy < 0 && (n = nbr(s.ri, 0, -1)) >= 0) { s.ri = n; p.y += RH; p.apex += RH; return true; }
+    if (cy < 0 && (n = nbr(s.ri, 0, -1)) >= 0) {
+      s.ri = n; p.y += RH; p.apex += RH;
+      const hl = ROOMS[n].hole;                                                    // popped up through a doorway: step out onto the floor beside it
+      if (hl && p.dl === 0) { p.x = hl[0] < 14 ? (hl[1] + 1) * T + 1 : hl[0] * T - PW - 1; p.y = 23 * T - PH; p.vy = 0; p.on = true; p.apex = p.y; }
+      return true;
+    }
     if (cy > RH && (n = nbr(s.ri, 0, 1)) >= 0) { s.ri = n; p.y -= RH; p.apex -= RH; return true; }
     return false;
   }
@@ -180,7 +195,7 @@
     let g, grids, p, nas, cr, acc = 0, stand = 0;
     const SK = ['.XXXXX.', 'XXXXXXX', 'X..X..X', 'XXXXXXX', '.XXXXX.', '.X.X.X.'];
     const gemsGot = () => g.got.reduce((n, a) => n + a.filter(Boolean).length, 0);
-    const tile = (c, r) => tileAt(grids, g.room, c, r, g.gems);
+    const tile = (c, r) => tileAt(grids, g.room, c, r, g.gems, p);
 
     function freshState() {
       return { state: 'title', t: 0, clock: 0, score: 0, hi: A.hiGet(hiKey), lives: 9, round: 0, room: START.ri, got: ROOMS.map(r => r.items.map(() => false)), gems: 0,
@@ -446,6 +461,8 @@
       for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) { const ch = gr[r][c]; if (ch !== ' ') drawTile(ctx, ch, c * T, r * T, s.col, c, r); }
       // gate labels: how many gems each locked gate wants
       for (const side of ['L', 'R']) { const need = nbr(g.room, side === 'L' ? -1 : 1, 0) >= 0 ? gateNeed(g.room, side) : 0; if (need && g.gems < need) A.text(ctx, String(need), side === 'L' ? 2 : W - 2 - String(need).length * 4 + 1, 20 * T - 9, P.yel); }
+      const up = nbr(g.room, 0, -1);                                       // a blinking arrow marks the doorway up: stand under it and jump straight up
+      if (up >= 0 && ROOMS[up].hole && ((g.clock * 3) | 0) % 2 === 0) { const hx = (ROOMS[up].hole[0] + ROOMS[up].hole[1] + 1) / 2 * T; ctx.fillStyle = P.yel; for (let i = 0; i < 3; i++) ctx.fillRect(hx - 3 + i, 8 - i * 2 - 1 + 4, 7 - i * 2, 1); }
       s.items.forEach(([c, r], i) => { if (!g.got[g.room][i]) gem(ctx, c * T, r * T); });
       const e = exitRect();
       if (e) { const on = g.gems === TOTAL, fl = on && ((g.clock * 6) | 0) % 2;
@@ -505,7 +522,7 @@
       const got = new Set(); let exitOk = false, seen = new Set(); const passes = []; const edges = []; let cur = null;
       let known = 0;
       for (let pass = 0; pass < 12; pass++) {
-        const gems = known, tl = ri => (c, r) => tileAt(gs, ri, c, r, gems);
+        const gems = known, tl = (ri, q) => (c, r) => tileAt(gs, ri, c, r, gems, q);
         const touch = st => {
           const q = st.p;
           ROOMS[st.ri].items.forEach(([c, r], i) => { if (q.x < c * T + T && q.x + PW > c * T && q.y < r * T + T && q.y + PH > r * T) got.add(st.ri + ':' + i); });
@@ -514,11 +531,11 @@
         seen = new Set(); const queue = []; edges.length = 0; cur = null;
         const key = (ri, x, y) => ri + ':' + Math.round(x) + ':' + Math.round(y);
         const push = st => { const k = key(st.ri, st.p.x, st.p.y); if (cur) edges.push([cur, k]); if (!seen.has(k)) { seen.add(k); queue.push([st.ri, Math.round(st.p.x), Math.round(st.p.y)]); } };
-        const adv = (st, inp) => { const ev = stepPlayer(st.p, inp, tl(st.ri)); transit(st); return ev; };
+        const adv = (st, inp) => { const ev = stepPlayer(st.p, inp, tl(st.ri, st.p)); transit(st); return ev; };
         const fly = st => {
           for (let f = 0; f < 500; f++) {
             const ev = adv(st, { l: false, r: false, j: false });
-            if (spikeHit(st.p, tl(st.ri))) return; touch(st);
+            if (spikeHit(st.p, tl(st.ri, st.p))) return; touch(st);
             if (ev === 'dead') return;
             if (st.p.on) { push(st); return; }
           }
@@ -532,13 +549,13 @@
             const st = { ri, p: newBody(x, y) };
             for (let f = 0; f < 4; f++) { adv(st, { l: d < 0, r: d > 0, j: false }); if (!st.p.on || st.ri !== ri || st.p.y !== y || Math.abs(st.p.x - x) >= 1) break; }
             if (Math.abs(st.p.x - x) < 1 && st.p.y === y && st.ri === ri && st.p.on) continue;       // blocked
-            if (spikeHit(st.p, tl(st.ri))) continue; touch(st);
+            if (spikeHit(st.p, tl(st.ri, st.p))) continue; touch(st);
             if (st.p.on) push(st); else fly(st);
           }
           for (const d of [-1, 0, 1]) {
             const st = { ri, p: newBody(x, y) };
             if (adv(st, { l: d < 0, r: d > 0, j: true }) === 'dead') continue;
-            if (spikeHit(st.p, tl(st.ri))) continue; touch(st); fly(st);
+            if (spikeHit(st.p, tl(st.ri, st.p))) continue; touch(st); fly(st);
           }
         }
         passes.push({ gatesOpenAt: gems, gemsAfter: got.size, states: seen.size });
