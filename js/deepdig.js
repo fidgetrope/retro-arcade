@@ -71,6 +71,11 @@
     for (let c = c0; c <= c1; c++) if (solid(tile(c, rf))) return true;
     return false;
   }
+  function overlapsSolid(x, y, tile) {
+    const c0 = Math.floor(x / T), c1 = Math.floor((x + PW - 0.001) / T), r0 = Math.floor(y / T), r1 = Math.floor((y + PH - 0.001) / T);
+    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) if (solid(tile(c, r))) return true;
+    return false;
+  }
   // returns 'dead' when a fall is too long, otherwise null
   function stepPlayer(p, inp, tile) {
     const dir = (inp.r ? 1 : 0) - (inp.l ? 1 : 0);
@@ -79,8 +84,14 @@
       let vx = dir * SPEED; if (dir) p.face = dir;
       const under = tile(Math.floor((p.x + PW / 2) / T), Math.round((p.y + PH) / T));
       if (under === '>') vx += CONV; else if (under === '<') vx -= CONV;
+      const tx = p.x + vx * STEP;
       moveX(p, vx * STEP, tile);
-      if (!supported(p, tile)) { p.on = false; p.vy = 0; p.dl = 0; p.apex = p.y; }
+      // stairs (only for games that set p.st): walk up or down a one-tile step without jumping
+      if (p.st && vx && Math.abs(p.x - tx) > 1e-6 && !overlapsSolid(tx, p.y - T, tile)) { p.x = tx; p.y -= T; }
+      if (!supported(p, tile)) {
+        if (p.st && vx && !overlapsSolid(p.x, p.y + T, tile) && supported({ x: p.x, y: p.y + T }, tile)) p.y += T;
+        else { p.on = false; p.vy = 0; p.dl = 0; p.apex = p.y; }
+      }
       return null;
     }
     p.vy = Math.min(300, p.vy + G * STEP);
@@ -111,6 +122,9 @@
     for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) if (tile(c, r) === '^' && p.y + PH > r * T + 3) return true;
     return false;
   }
+
+  // share the physics with other platform games (Midnight Manor)
+  A.platform = { stepPlayer, moveX, supported, spikeHit, solid, overlapsSolid, T, COLS, ROWS, OY, PW, PH, STEP, SPEED, V0, G, CONV };
 
   function make() {
     const hiKey = 'deepdig';
