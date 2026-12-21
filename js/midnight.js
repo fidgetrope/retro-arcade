@@ -78,7 +78,8 @@
     } else if (fam === 'PITS') {                                      // spike pits in the floor: jump them, grab gems in mid-air
       s.put = [['^', 22, 7, 9], ['^', 22, 14, 16], ['^', 22, 21, 23]];
       cand = [[8, 18], [15, 18], [22, 18], [12, 21], [19, 21], [25, 21], [4, 21]];
-      if (v === 1) { h(22, 10, 13, 24); h(22, 17, 20, 26); } else if (v === 2) { bb(1, 26, 2, 8, 30); h(22, 17, 20, 26); } else h(22, 17, 20, 26);
+      pick(H_ARTS); if (v === 1) pick(H_ARTS);                        // keeps each room's gems where they were, so saved games still load
+      bb(1, 26, 13, 17, 24);                                          // no patrols between the pits: a ball bouncing at jump height instead
     } else if (fam === 'LAKE') {                                      // a lake of spikes crossed on floating stones
       s.put = [['^', 22, 3, 24]];
       const k = v === 1 ? 'c' : undefined;
