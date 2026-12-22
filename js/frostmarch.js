@@ -1,6 +1,7 @@
 // Frostmarch: first build of a turn-based strategy epic. For now, walk the frozen land and look around.
 // Original world, map and art. Nothing is drawn from pictures: every feature is a shape, scaled by distance.
 // Controls: LEFT/RIGHT turn, fire (or up) walks one league, DOWN shows the map.
+// Two views: the classic upright one, and a wide one (phone on its side) drawn three times as fine.
 (() => {
   const A = Arcade, W = A.W, H = A.H;
   const INK = '#1426b8', SNOW = '#f2f5ff', SKY = '#1426b8';
@@ -87,11 +88,12 @@
   }
 
   // ---------- drawing with hard pixel edges ----------
+  let brush = 1;                                          // the width of the pen: 1 in the classic view, 2 in the finer one
   function poly(ctx, pts, fill) {                        // scanline fill: no soft edges, so it stays crisp
     if (!fill) return;
     let lo = Infinity, hi = -Infinity; for (const p of pts) { lo = Math.min(lo, p[1]); hi = Math.max(hi, p[1]); }
     ctx.fillStyle = fill;
-    for (let y = Math.max(0, Math.floor(lo)); y <= Math.min(H, Math.ceil(hi)); y++) {
+    for (let y = Math.max(0, Math.floor(lo)); y <= Math.min(ctx.canvas.height, Math.ceil(hi)); y++) {
       const xs = [], yc = y + 0.5;
       for (let i = 0; i < pts.length; i++) { const [ax, ay] = pts[i], [bx, by] = pts[(i + 1) % pts.length];
         if ((ay <= yc && by > yc) || (by <= yc && ay > yc)) xs.push(ax + (yc - ay) / (by - ay) * (bx - ax)); }
@@ -103,7 +105,7 @@
     let x = Math.round(a[0]), y = Math.round(a[1]); const x1 = Math.round(b[0]), y1 = Math.round(b[1]);
     const dx = Math.abs(x1 - x), dy = -Math.abs(y1 - y), sx = x < x1 ? 1 : -1, sy = y < y1 ? 1 : -1; let e = dx + dy;
     ctx.fillStyle = col;
-    for (let i = 0; i < 700; i++) { ctx.fillRect(x, y, 1, 1); if (x === x1 && y === y1) break; const e2 = 2 * e; if (e2 >= dy) { e += dy; x += sx; } if (e2 <= dx) { e += dx; y += sy; } }
+    for (let i = 0; i < 3000; i++) { ctx.fillRect(x, y, brush, brush); if (x === x1 && y === y1) break; const e2 = 2 * e; if (e2 >= dy) { e += dy; x += sx; } if (e2 <= dx) { e += dx; y += sy; } }
   }
   // a pen places shapes in feature units: x is left-right from the middle, y is height above the ground
   function pen(ctx, cx, base, s, flip) {
@@ -182,7 +184,7 @@
     }
     const tx = x + h * 0.14, ty = h * 0.32;
     for (const [a, l] of [[-0.85, 0.24], [0.05, 0.27], [0.75, 0.3], [1.3, 0.24]]) grow(tx, ty, a, h * l, 1);
-    const dot = 1 / p.s;
+    const dot = brush / p.s;
     for (const [a, b, c] of limbs) for (const [dx, dy] of [[-dot, 0], [dot, 0], [0, -dot], [0, dot]]) p.stroke([a, b, c].map(([u, w]) => [u + dx, w + dy]), SNOW);
     const t = h * 0.06;
     p.shape([[x - t * 1.5, 0], [x - t * 0.6, h * 0.14], [tx - t * 0.7, ty], [tx + t * 0.7, ty], [x + t * 0.8, h * 0.12], [x + t * 1.6, 0]], INK, SNOW);
@@ -373,15 +375,16 @@
     }
   };
 
-  const MID = 160, half = document.createElement('canvas'); half.width = MID * 2; half.height = H;
-  function mirrored(ctx, art, v, cx, base, size) {
+  const half = document.createElement('canvas');
+  function mirrored(ctx, art, v, cx, base, size, MID) {   // draw the left half and reflect it, so buildings stand true
+    const H = ctx.canvas.height; if (half.width !== MID * 2 || half.height !== H) { half.width = MID * 2; half.height = H; }
     const b = half.getContext('2d'); b.clearRect(0, 0, MID * 2, H);
     art(pen(b, MID, base, size, 1), v);
     ctx.drawImage(half, 0, 0, MID, H, cx - MID, 0, MID, H);
     ctx.save(); ctx.translate(cx + MID, 0); ctx.scale(-1, 1); ctx.drawImage(half, 0, 0, MID, H, 0, 0, MID, H); ctx.restore();
   }
-  function despeckle(ctx) {                               // any speck of ink of a few pixels, alone on the snow, is removed
-    const y0 = HORIZON, h = VIEW_Y + VIEW_H - y0, img = ctx.getImageData(0, y0, W, h), d = img.data, seen = new Uint8Array(W * h);
+  function despeckle(ctx, W, k) {                         // any speck of ink of a few pixels, alone on the snow, is removed
+    const y0 = HORIZON * k, h = (VIEW_Y + VIEW_H) * k - y0, img = ctx.getImageData(0, y0, W, h), d = img.data, seen = new Uint8Array(W * h);
     const ink = i => d[i * 4] < 128;
     for (let start = 0; start < W * h; start++) {
       if (seen[start] || !ink(start)) continue;
@@ -391,36 +394,41 @@
         for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const nx = x + dx, ny = y + dy, k = ny * W + nx;
           if (nx >= 0 && nx < W && ny >= 0 && ny < h && !seen[k] && ink(k)) { seen[k] = 1; bit.push(k); } }
       }
-      if (bit.length <= 5 && !atTop) for (const i of bit) { d[i * 4] = 242; d[i * 4 + 1] = 245; d[i * 4 + 2] = 255; }
+      if (bit.length <= 5 * k * brush && !atTop) for (const i of bit) { d[i * 4] = 242; d[i * 4 + 1] = 245; d[i * 4 + 2] = 255; }
     }
     ctx.putImageData(img, 0, y0);
   }
-  function drawView(ctx, map, x, y, dir) {
-    ctx.save(); ctx.beginPath(); ctx.rect(0, VIEW_Y, W, VIEW_H); ctx.clip();
-    ctx.fillStyle = SKY; ctx.fillRect(0, VIEW_Y, W, HORIZON - VIEW_Y);
-    ctx.fillStyle = SNOW; ctx.fillRect(0, HORIZON, W, VIEW_Y + VIEW_H - HORIZON);
+  // w is the width of the picture in classic pixels, k how many times finer it is drawn
+  function drawView(ctx, map, x, y, dir, w = W, k = 1) {
+    brush = k > 1 ? 2 : 1;
+    const wide = w * k, hor = HORIZON * k, top = VIEW_Y * k, tall = VIEW_H * k, reach = w / 2 / FOCAL;
+    ctx.save(); ctx.beginPath(); ctx.rect(0, top, wide, tall); ctx.clip();
+    ctx.fillStyle = SKY; ctx.fillRect(0, top, wide, hor - top);
+    ctx.fillStyle = SNOW; ctx.fillRect(0, hor, wide, top + tall - hor);
     // clean snow everywhere, with a few cracks in the ice realm
     if (y < barrierRow(x)) for (let i = 0; i < 4; i++) {
-      const d = 0.15 + hash(i, x * 41 + y, dir) * 0.85, yy = HORIZON + 4 + Math.floor(d * d * 62), xx = 8 + Math.floor(hash(i, y * 37 + x, 2) * (W - 16)), k = 1 + Math.floor((yy - HORIZON) / 22);
-      line(ctx, [xx - k * 3, yy], [xx + k * 3, yy + (i % 2 ? k : -k)], INK);
+      const d = 0.15 + hash(i, x * 41 + y, dir) * 0.85, yy = HORIZON + 4 + Math.floor(d * d * 62), xx = 8 + Math.floor(hash(i, y * 37 + x, 2) * (w - 16)), n = 1 + Math.floor((yy - HORIZON) / 22);
+      line(ctx, [(xx - n * 3) * k, yy * k], [(xx + n * 3) * k, (yy + (i % 2 ? n : -n)) * k], INK);
     }
     const [vx, vy] = DIRS[dir], L = Math.hypot(vx, vy), fx = vx / L, fy = vy / L, list = [];
-    for (let dy = -13; dy <= 13; dy++) for (let dx = -13; dx <= 13; dx++) {
+    const span = Math.ceil(FAR * Math.max(1, reach)) + 2;
+    for (let dy = -span; dy <= span; dy++) for (let dx = -span; dx <= span; dx++) {
       const mx = x + dx, my = y + dy, ch = (mx < 0 || my < 0 || mx >= N || my >= N) ? 'X' : map[my][mx];
       if (ch === '.') continue;
       const f = dx * fx + dy * fy, s = dy * fx - dx * fy;                  // how far ahead and how far right
-      if (f < 0.65 || f > FAR || Math.abs(s) > f * 1.05 + 1.2) continue;
+      if (f < 0.65 || f > FAR || Math.abs(s) > f * (reach + 0.05) + 1.2) continue;
       list.push({ ch, f, s, mx, my });
     }
     list.sort((a, b) => b.f - a.f || Math.abs(b.s) - Math.abs(a.s));
     for (const o of list) {
       const v = hash(o.mx, o.my, 5);
-      const cx = W / 2 + o.s / o.f * FOCAL, base = HORIZON + EYE / o.f, size = UNIT / o.f;
-      if ('TCKR'.includes(o.ch)) mirrored(ctx, ART[o.ch], v, Math.round(cx), base, size);
+      const cx = wide / 2 + o.s / o.f * FOCAL * k, base = hor + EYE * k / o.f, size = UNIT * k / o.f;
+      if ('TCKR'.includes(o.ch)) mirrored(ctx, ART[o.ch], v, Math.round(cx), base, size, 160 * k);
       else ART[o.ch](pen(ctx, cx, base, size, o.ch === 'W' ? (fy > 0 ? -1 : 1) : hash(o.mx, o.my, 9) < 0.5 ? -1 : 1), v);
     }
-    despeckle(ctx);
+    despeckle(ctx, wide, k);
     ctx.restore();
+    brush = 1;
   }
 
   function make() {
@@ -452,7 +460,14 @@
       pr.fire = pr.up = pr.down = pr.left = pr.right = false;
     }
 
-    function drawMap(ctx) {
+    // the size of the picture: classic unless the page asks for the wide one, shaped to fit the screen it has
+    let view = { w: W, h: H, k: 1 };
+    function setView(width, height) {
+      view = width ? { w: Math.round(Math.max(300, Math.min(500, 224 * width / height))), h: 224, k: 3 } : { w: W, h: H, k: 1 };
+      return [view.w * view.k, view.h * view.k];
+    }
+
+    function drawMap(ctx) {                                // always laid out for the classic size; the caller fits it in
       ctx.fillStyle = SNOW; ctx.fillRect(0, 0, W, H);
       A.text(ctx, 'THE FROSTMARCH', W / 2, 6, INK, 2, 'center');
       const C = 3, ox = (W - N * C) / 2, oy = 24;
@@ -475,33 +490,47 @@
       A.text(ctx, 'DOWN OR FIRE: LOOK AGAIN', W / 2, 242, INK, 1, 'center');
     }
 
-    const scene = document.createElement('canvas'); scene.width = W; scene.height = H; scene.getContext('2d', { willReadFrequently: true }); let drawn = '';
+    const scene = document.createElement('canvas'), pencil = scene.getContext('2d', { willReadFrequently: true }); let drawn = '';
     function draw(ctx) {
-      if (mode === 'map') return drawMap(ctx);
-      ctx.fillStyle = SNOW; ctx.fillRect(0, 0, W, H);
-      const view = pos.x + ',' + pos.y + ',' + pos.dir;
-      if (view !== drawn) { drawView(scene.getContext('2d'), map, pos.x, pos.y, pos.dir); drawn = view; }
-      ctx.drawImage(scene, 0, VIEW_Y, W, VIEW_H, 0, VIEW_Y, W, VIEW_H);
-      A.text(ctx, (names[pos.x + ',' + pos.y] ? 'AERIN STANDS AT' : 'AERIN STANDS IN'), W / 2, 4, INK, 1, 'center');
-      A.text(ctx, here(pos.x, pos.y), W / 2, 12, INK, 2, 'center');
-      A.text(ctx, region(pos.x, pos.y) + ' - LOOKING ' + DNAME[pos.dir], W / 2, 26, INK, 1, 'center');
-      ctx.fillStyle = INK; ctx.fillRect(0, VIEW_Y + VIEW_H, W, 1);
-      const [nx, ny] = ahead();
-      A.text(ctx, msgT > 0 ? msg : 'AHEAD: ' + here(nx, ny), W / 2, 219, msgT > 0 ? '#e01050' : INK, 1, 'center');
-      A.text(ctx, 'LEFT RIGHT: TURN', 6, 234, INK); A.text(ctx, 'FIRE: WALK', W - 6, 234, INK, 1, 'right');
-      A.text(ctx, 'DOWN: MAP', W / 2, 245, INK, 1, 'center');
-      if (mode === 'title') {
-        ctx.fillStyle = SNOW; ctx.fillRect(14, 60, W - 28, 126); ctx.fillStyle = INK; ctx.fillRect(16, 62, W - 32, 122);
-        A.text(ctx, 'FROSTMARCH', W / 2, 74, SNOW, 4, 'center');
-        ['THE PALE QUEEN HOLDS THE NORTH', 'AND WINTER WILL NOT END.', '', 'THIS FIRST PART IS THE LAND ITSELF:', 'WALK IT AND LOOK ABOUT YOU.'].forEach((l, i) => A.text(ctx, l, W / 2, 106 + i * 10, SNOW, 1, 'center'));
-        if (((clock * 2) | 0) % 2 === 0) A.text(ctx, 'TAP OR PRESS FIRE', W / 2, 168, SNOW, 1, 'center');
+      const { w, h, k } = view, wide = k > 1, mid = w / 2;
+      ctx.save();
+      if (mode === 'map') {
+        const z = h * k / H;
+        ctx.fillStyle = SNOW; ctx.fillRect(0, 0, w * k, h * k);
+        ctx.translate(Math.round((w * k - W * z) / 2), 0); ctx.scale(z, z); drawMap(ctx); ctx.restore(); return;
       }
+      ctx.fillStyle = SNOW; ctx.fillRect(0, 0, w * k, h * k);
+      const seen = pos.x + ',' + pos.y + ',' + pos.dir + ',' + w + ',' + k;
+      if (seen !== drawn) {
+        if (scene.width !== w * k || scene.height !== h * k) { scene.width = w * k; scene.height = h * k; }
+        drawView(pencil, map, pos.x, pos.y, pos.dir, w, k); drawn = seen;
+      }
+      ctx.drawImage(scene, 0, VIEW_Y * k, w * k, VIEW_H * k, 0, VIEW_Y * k, w * k, VIEW_H * k);
+      ctx.scale(k, k);                                     // the words and panels are placed in classic pixels
+      A.text(ctx, (names[pos.x + ',' + pos.y] ? 'AERIN STANDS AT' : 'AERIN STANDS IN'), mid, 4, INK, 1, 'center');
+      A.text(ctx, here(pos.x, pos.y), mid, 12, INK, 2, 'center');
+      A.text(ctx, region(pos.x, pos.y) + ' - LOOKING ' + DNAME[pos.dir], mid, 26, INK, 1, 'center');
+      ctx.fillStyle = INK; ctx.fillRect(0, VIEW_Y + VIEW_H, w, 1);
+      const [nx, ny] = ahead();
+      A.text(ctx, msgT > 0 ? msg : 'AHEAD: ' + here(nx, ny), mid, 216 + (wide ? 0 : 3), msgT > 0 ? '#e01050' : INK, 1, 'center');
+      if (!wide) {
+        A.text(ctx, 'LEFT RIGHT: TURN', 6, 234, INK); A.text(ctx, 'FIRE: WALK', W - 6, 234, INK, 1, 'right');
+        A.text(ctx, 'DOWN: MAP', mid, 245, INK, 1, 'center');
+      }
+      if (mode === 'title') {
+        const x = mid - 98;
+        ctx.fillStyle = SNOW; ctx.fillRect(x, 60, 196, 126); ctx.fillStyle = INK; ctx.fillRect(x + 2, 62, 192, 122);
+        A.text(ctx, 'FROSTMARCH', mid, 74, SNOW, 4, 'center');
+        ['THE PALE QUEEN HOLDS THE NORTH', 'AND WINTER WILL NOT END.', '', 'THIS FIRST PART IS THE LAND ITSELF:', 'WALK IT AND LOOK ABOUT YOU.'].forEach((l, i) => A.text(ctx, l, mid, 106 + i * 10, SNOW, 1, 'center'));
+        if (((clock * 2) | 0) % 2 === 0) A.text(ctx, 'TAP OR PRESS FIRE', mid, 168, SNOW, 1, 'center');
+      }
+      ctx.restore();
     }
 
     A.debug = A.debug || {};
     A.debug.frostmarch = { map, region, blocked: BLOCKED, breaches: BREACHES, barrierRow, pos: () => pos, go: (x, y, dir) => { pos = { x, y, dir }; mode = 'look'; }, draw, places: PLACES };
-    return { update, draw };
+    return { update, draw, setView };
   }
 
-  A.games.push({ id: 'frostmarch', name: 'FROSTMARCH', tag: 'PREVIEW', group: 'STRATEGY', dpad3: true, fireLabel: 'WALK', make });
+  A.games.push({ id: 'frostmarch', name: 'FROSTMARCH', tag: 'PREVIEW', group: 'STRATEGY', dpad3: true, wide: true, fireLabel: 'WALK', make });
 })();

@@ -18,6 +18,12 @@ All the code is in `js/frostmarch.js`.
 - Broadleaf trees, thatched English hamlets, rounded hills and craggy fells.
 - Rare windswept hawthorn clumps, all bowed by the same west wind, and lone yews.
 
+## The two views
+
+- Classic: 224 by 256, for a phone held upright.
+- Wide (the WIDE button, phone on its side): the same drawings three times as fine, a broader outlook and small see-through keys.
+- Anything drawn should work at both sizes: `drawView` takes the width and the fineness.
+
 ## The map
 
 - 64 by 64 leagues. The ice barrier runs across the north with three hidden ways through.

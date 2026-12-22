@@ -70,6 +70,17 @@
   function applyCtl() { pad.classList.toggle('joy', useStick()); ctl.textContent = useStick() ? 'STICK' : 'PAD'; A.clearInput(); fit(); }
   ctl.addEventListener('click', () => { localStorage.setItem('arcade.ctl', useStick() ? 'pad' : 'stick'); applyCtl(); });
 
+  // games that offer a wide view (remembered): used when switched on and the screen is wider than it is tall
+  const wideBtn = document.getElementById('wide');
+  const wantWide = () => localStorage.getItem('arcade.wide') === '1';
+  const showWide = () => { wideBtn.textContent = wantWide() ? 'WIDE ON' : 'WIDE OFF'; };
+  let hintT = 0;
+  wideBtn.addEventListener('click', () => {
+    localStorage.setItem('arcade.wide', wantWide() ? '0' : '1'); showWide(); A.clearInput(); fit();
+    clearTimeout(hintT);
+    if (wantWide() && innerWidth <= innerHeight) { wideBtn.textContent = 'TURN PHONE SIDEWAYS'; hintT = setTimeout(showWide, 2500); }
+  });
+
   let raf = 0, inst = null, last = 0, domGame = null;
   function loop(t) {
     raf = requestAnimationFrame(loop);
@@ -85,7 +96,7 @@
     }
     inst = g.make();
     pad.classList.toggle('four', !!g.dpad4); pad.classList.toggle('three', !!g.dpad3); document.getElementById('bf').textContent = g.fireLabel || 'FIRE';
-    cur = g; A.joy.down = g.joyDown || .35; ctl.classList.toggle('hidden', !g.joy); applyCtl();
+    cur = g; wideBtn.classList.toggle('hidden', !g.wide); showWide(); gameEl.classList.remove('wide'); cv.width = A.W; cv.height = A.H; A.joy.down = g.joyDown || .35; ctl.classList.toggle('hidden', !g.joy); applyCtl();
     gameEl.classList.remove('hidden');
     fit(); last = performance.now(); raf = requestAnimationFrame(loop);
   }
@@ -102,10 +113,15 @@
 
   // scale canvas to fit, integer scale when possible for crisp pixels
   function fit() {
-    const w = stage.clientWidth - 8, h = stage.clientHeight - 8;
-    let s = Math.min(w / A.W, h / A.H);
-    if (s >= 2) s = Math.floor(s);
-    cv.style.width = Math.floor(A.W * s) + 'px'; cv.style.height = Math.floor(A.H * s) + 'px';
+    const wide = !!(inst && inst.setView) && wantWide() && innerWidth > innerHeight;
+    gameEl.classList.toggle('wide', wide);              // first, as it changes how much room the picture has
+    let cw = A.W, ch = A.H;
+    if (inst && inst.setView) [cw, ch] = inst.setView(wide ? stage.clientWidth : 0, stage.clientHeight);
+    if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; }
+    const edge = wide ? 0 : 8, w = stage.clientWidth - edge, h = stage.clientHeight - edge;
+    let s = Math.min(w / cw, h / ch);
+    if (!wide && s >= 2) s = Math.floor(s);
+    cv.style.width = Math.floor(cw * s) + 'px'; cv.style.height = Math.floor(ch * s) + 'px';
   }
   addEventListener('resize', fit); addEventListener('orientationchange', () => setTimeout(fit, 150));
 
