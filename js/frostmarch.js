@@ -69,9 +69,33 @@
   }
   const crenels = (p, x0, x1, y, n, h) => { const w = (x1 - x0) / (n * 2 - 1); for (let i = 0; i < n; i++) p.box(x0 + i * 2 * w, y, x0 + i * 2 * w + w, y + h, SNOW, INK); };
   const stones = (p, x0, x1, h) => { if (p.s < 40) return; for (let j = 1, y = 0.07; y < h - 0.03; y += 0.085, j++) for (let x = x0 + 0.05 + (j % 2) * 0.07; x < x1 - 0.06; x += 0.17) p.stroke([[x, y], [x + 0.05, y]], INK); };
+  // gentle shading: fine upright lines, never closer than 3 pixels
+  const hatch = (p, x0, x1, y0, y1) => { const step = Math.max(3 / p.s, (x1 - x0) / 4); for (let x = x0 + step / 2; x < x1 - 1 / p.s; x += step) p.stroke([[x, y0], [x, y1]], INK); };
+  const roofShade = (p, x, w, y, rise) => { for (const k of [0.35, 0.68]) if (p.s * w > 9) p.stroke([[x, y + rise * 0.86], [x + w * k, y + rise * 0.08]], INK); };
+  const arch = (x, w, h) => [[x - w, 0], [x - w, h - w], [x - w * 0.7, h - w * 0.35], [x, h], [x + w * 0.7, h - w * 0.35], [x + w, h - w], [x + w, 0]];
+  function surround(p, x, w, h) {                          // a ring of dressed stones about an opening
+    p.shape(arch(x, w * 1.4, h + w * 0.4), SNOW, INK);
+    if (p.s * w > 8) { const outer = arch(x, w * 1.4, h + w * 0.4), inner = arch(x, w, h); for (let i = 1; i < 6; i++) p.stroke([inner[i], outer[i]], INK); for (const y of [0.3, 0.6]) { p.stroke([[x - w * 1.4, h * y], [x - w, h * y]], INK); p.stroke([[x + w, h * y], [x + w * 1.4, h * y]], INK); } }
+  }
+  function door(p, x, w, h) {                              // an arched plank door with iron hinges, a ring handle and a step
+    if (p.s * w < 4) return p.shape(arch(x, w, h), INK);
+    surround(p, x, w, h); p.shape(arch(x, w, h), SNOW, INK);
+    for (const k of [-0.5, 0, 0.5]) p.stroke([[x + w * k, 0], [x + w * k, h - w * 0.55]], INK);
+    for (const y of [0.2, 0.62]) { p.box(x - w, h * y, x + w * 0.45, h * y + 1.5 / p.s, INK); }
+    p.box(x + w * 0.5, h * 0.4, x + w * 0.74, h * 0.4 + 2 / p.s, INK);
+    p.box(x - w * 1.7, -2.5 / p.s, x + w * 1.7, 0, SNOW, INK);
+  }
+  function gate(p, x, w, h) {                              // a gateway with its portcullis half raised
+    if (p.s * w < 5) return p.shape(arch(x, w, h), INK);
+    surround(p, x, w, h); p.shape(arch(x, w, h), INK, INK);
+    const lift = h * 0.22, step = Math.max(4 / p.s, w * 0.4);
+    for (let bx = x - w + step / 2; bx < x + w - 1 / p.s; bx += step) p.stroke([[bx, lift - 2 / p.s], [bx, h - w * (0.25 + Math.abs(bx - x) / w * 0.6)]], SNOW);
+    for (let y = lift + step * 0.4; y < h - w * 0.8; y += step) p.stroke([[x - w + 1 / p.s, y], [x + w - 1 / p.s, y]], SNOW);
+    p.box(x - w * 1.6, -2.5 / p.s, x + w * 1.6, 0, SNOW, INK);
+  }
   const turret = (p, x, w, h, roof) => {
-    p.box(x - w, 0, x + w, h, SNOW, INK); p.box(x + w * 0.35, 0, x + w, h, INK); stones(p, x - w, x + w * 0.35, h);
-    if (roof) { p.shape([[x - w * 1.35, h], [x, h + roof], [x + w * 1.35, h]], SNOW, INK); p.shape([[x, h + roof], [x + w * 1.35, h], [x, h]], INK); }
+    p.box(x - w, 0, x + w, h, SNOW, INK); stones(p, x - w, x + w * 0.35, h); hatch(p, x + w * 0.35, x + w, 1 / p.s, h - 1 / p.s);
+    if (roof) { p.shape([[x - w * 1.35, h], [x, h + roof], [x + w * 1.35, h]], SNOW, INK); roofShade(p, x, w * 1.35, h, roof); }
     else crenels(p, x - w * 1.15, x + w * 1.15, h, 3, w * 0.55);
     if (p.s > 30) { p.box(x - w * 0.3, h * 0.6, x, h * 0.75, INK); p.box(x - w * 0.3, h * 0.3, x, h * 0.45, INK); }
   };
@@ -128,13 +152,14 @@
         for (let i = 0; i < 3; i++) p.stroke([[cx - w * (0.55 - i * 0.2), h * 0.05], [cx - w * (0.45 - i * 0.2), h * 0.3]], INK); p.stroke([[cx - w, 0], [cx + w, 0]], INK); };
       hump(-0.4 + v * 0.2, 0.62, 0.26 + v * 0.1); hump(0.42, 0.55, 0.19);
     },
-    T(p) { turret(p, 0, 0.17, 1.02, 0.34); p.box(-0.07, 0, 0.07, 0.2, INK); p.stroke([[0, 1.36], [0, 1.54]], SNOW); p.shape([[0, 1.54], [0.2, 1.5], [0, 1.45]], SNOW, INK); },
+    T(p) { turret(p, 0, 0.17, 1.02, 0.34); door(p, 0, 0.085, 0.27); p.stroke([[0, 1.36], [0, 1.54]], SNOW); p.shape([[0, 1.54], [0.2, 1.5], [0, 1.45]], SNOW, INK); },
     C(p) {
       turret(p, -0.78, 0.15, 0.66, 0.26); turret(p, 0.78, 0.15, 0.66, 0.26); turret(p, 0.2, 0.17, 0.95, 0.3); turret(p, -0.28, 0.13, 0.8, 0.22);
       p.box(-0.78, 0, 0.78, 0.4, SNOW, INK); stones(p, -0.76, 0.76, 0.4); crenels(p, -0.66, 0.66, 0.4, 8, 0.07);
-      p.shape([[-0.16, 0], [-0.16, 0.18], [0, 0.29], [0.16, 0.18], [0.16, 0]], INK, INK);
+      gate(p, 0, 0.16, 0.31);
+      if (p.s > 40) for (const x of [-0.56, -0.38, 0.38, 0.56]) p.box(x - 0.012, 0.16, x + 0.012, 0.29, INK);      // arrow slits
     },
-    K(p) { p.box(-0.42, 0, 0.42, 0.52, SNOW, INK); stones(p, -0.42, 0.16, 0.52); p.box(0.16, 0, 0.42, 0.52, INK); crenels(p, -0.48, 0.48, 0.52, 5, 0.1); p.box(-0.22, 0, -0.04, 0.2, INK); p.box(-0.28, 0.32, -0.2, 0.42, INK); p.box(0, 0.32, 0.08, 0.42, INK); },
+    K(p) { p.box(-0.42, 0, 0.42, 0.52, SNOW, INK); stones(p, -0.42, 0.16, 0.52); hatch(p, 0.16, 0.42, 1 / p.s, 0.52 - 1 / p.s); crenels(p, -0.48, 0.48, 0.52, 5, 0.1); door(p, -0.13, 0.08, 0.23); p.box(-0.28, 0.32, -0.2, 0.42, INK); p.box(0, 0.32, 0.08, 0.42, INK); },
     V(p) {                                                 // an English hamlet: church, thatched cottages, a tree and a dry-stone wall
       tree(p, 0.98, 0.08, 0.66, 0); tree(p, -1.06, 0.1, 0.56, 1);
       church(p, 0.02);
