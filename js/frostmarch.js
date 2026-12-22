@@ -247,7 +247,7 @@
       rise(p, -0.52 + v * 0.2, 0.86, h * 0.68, -0.12);
       rise(p, 0.55, 0.78, h * 0.48, 0.1);
       rise(p, -0.1 + v * 0.2, 0.9, h * 0.24, -0.16);
-      if (v < 0.25) p.shape([[0.62 - v * 0.5, h], [0.66 - v * 0.5, h + 0.09], [0.73 - v * 0.5, h + 0.08], [0.78 - v * 0.5, h * 0.99]], SNOW, INK);    // a cairn
+      if (v < 0.25) { const top = 0.34 - v * 0.5 + 0.14 * 0.95; p.shape([[top - 0.09, h - 0.03], [top - 0.04, h + 0.08], [top + 0.03, h + 0.09], [top + 0.09, h - 0.03]], SNOW, INK); }    // a cairn
     },
     B(p, v) {                                              // the ice barrier: a towering cliff of ice, neighbouring stretches running together
       const h = 1.0 + v * 0.3;
@@ -331,6 +331,21 @@
     ctx.drawImage(half, 0, 0, MID, H, cx - MID, 0, MID, H);
     ctx.save(); ctx.translate(cx + MID, 0); ctx.scale(-1, 1); ctx.drawImage(half, 0, 0, MID, H, 0, 0, MID, H); ctx.restore();
   }
+  function despeckle(ctx) {                               // any speck of ink of a few pixels, alone on the snow, is removed
+    const y0 = HORIZON, h = VIEW_Y + VIEW_H - y0, img = ctx.getImageData(0, y0, W, h), d = img.data, seen = new Uint8Array(W * h);
+    const ink = i => d[i * 4] < 128;
+    for (let start = 0; start < W * h; start++) {
+      if (seen[start] || !ink(start)) continue;
+      const bit = [start]; seen[start] = 1; let atTop = false;
+      for (let n = 0; n < bit.length; n++) {
+        const x = bit[n] % W, y = (bit[n] / W) | 0; if (y === 0) atTop = true;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const nx = x + dx, ny = y + dy, k = ny * W + nx;
+          if (nx >= 0 && nx < W && ny >= 0 && ny < h && !seen[k] && ink(k)) { seen[k] = 1; bit.push(k); } }
+      }
+      if (bit.length <= 5 && !atTop) for (const i of bit) { d[i * 4] = 242; d[i * 4 + 1] = 245; d[i * 4 + 2] = 255; }
+    }
+    ctx.putImageData(img, 0, y0);
+  }
   function drawView(ctx, map, x, y, dir) {
     ctx.save(); ctx.beginPath(); ctx.rect(0, VIEW_Y, W, VIEW_H); ctx.clip();
     ctx.fillStyle = SKY; ctx.fillRect(0, VIEW_Y, W, HORIZON - VIEW_Y);
@@ -355,6 +370,7 @@
       if ('TCKR'.includes(o.ch)) mirrored(ctx, ART[o.ch], v, Math.round(cx), base, size);
       else ART[o.ch](pen(ctx, cx, base, size, hash(o.mx, o.my, 9) < 0.5 ? -1 : 1), v);
     }
+    despeckle(ctx);
     ctx.restore();
   }
 
@@ -408,7 +424,7 @@
       A.text(ctx, 'DOWN OR FIRE: LOOK AGAIN', W / 2, 242, INK, 1, 'center');
     }
 
-    const scene = document.createElement('canvas'); scene.width = W; scene.height = H; let drawn = '';
+    const scene = document.createElement('canvas'); scene.width = W; scene.height = H; scene.getContext('2d', { willReadFrequently: true }); let drawn = '';
     function draw(ctx) {
       if (mode === 'map') return drawMap(ctx);
       ctx.fillStyle = SNOW; ctx.fillRect(0, 0, W, H);
