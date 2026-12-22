@@ -201,6 +201,24 @@
     contour(0.17, 0.56, 0.8); contour(0.34, 0.62, 0.84); if (p.s * w > 30) { contour(0.5, 0.66, 0.84); contour(0.14, 0.24, 0.38); }
   }
 
+  // a rugged fell: stepped shoulders, a broken top and bands of bare rock, but no sharp peaks
+  function fell(p, cx, w, h, k) {
+    const j = i => (hash(i, Math.floor(k * 9973), 8) - 0.5) * 0.1;                 // each one breaks differently
+    const shape = [[-1, 0], [-0.82, 0.24], [-0.68, 0.3], [-0.54, 0.58], [-0.4, 0.6], [-0.24, 0.86], [-0.1, 0.83], [0.04, 0.98], [0.26, 0.95], [0.36, 0.78], [0.54, 0.72], [0.66, 0.46], [0.82, 0.4], [1, 0]];
+    const flip = k < 0.5 ? -1 : 1, at = (x, y) => [cx + x * w * flip, Math.max(0, y) * h];
+    land(p, shape.map(([x, y], i) => at(x, y && y + j(i))));
+    if (p.s * w < 14) return;
+    const band = (pts, drop) => {                                                  // a rock edge with the face falling below it
+      p.stroke(pts.map(([x, y]) => at(x, y)), INK);
+      if (p.s * w > 24) for (let i = 1; i < pts.length; i++) { const [ax, ay] = pts[i - 1], [bx, by] = pts[i];
+        for (const t of [0.25, 0.7]) { const x = ax + (bx - ax) * t, y = ay + (by - ay) * t; p.stroke([at(x, y), at(x + 0.02, y - drop * (0.6 + t * 0.5))], INK); } }
+    };
+    band([[-0.2, 0.72], [-0.02, 0.68], [0.1, 0.76], [0.3, 0.7]], 0.14);
+    band([[-0.56, 0.4], [-0.38, 0.43], [-0.26, 0.36], [-0.1, 0.4]], 0.11);
+    band([[0.36, 0.5], [0.52, 0.44], [0.64, 0.28]], 0.09);
+    if (p.s * w > 36) { p.stroke([at(0.04, 0.98), at(0.1, 0.86), at(0.06, 0.78)], INK); p.stroke([at(0.14, 0.52), at(0.3, 0.34), at(0.34, 0.16)], INK); p.stroke([at(-0.7, 0.16), at(-0.54, 0.14), at(-0.46, 0.06)], INK); }
+  }
+
   const ART = {
     M(p, v) {                                              // a knot of snowy peaks, one behind another
       const t = 0.9 + v * 0.4;
@@ -214,13 +232,17 @@
       trees.forEach(([x, y, h], i) => tree(p, x, y * 0.4, h * 1.45 * (0.86 + ((v * (i + 3) * 5) % 1) * 0.3), (i + Math.floor(v * 7)) % 3));
     },
     d(p, v) {                                              // low downs rolling one behind another
-      rise(p, -0.3 + v * 0.3, 0.86, 0.3 + v * 0.08, 0.18);
+      if ((v * 17) % 1 < 0.25) fell(p, -0.25 + v * 0.3, 0.8, 0.36 + v * 0.08, (v * 11) % 1); else rise(p, -0.3 + v * 0.3, 0.86, 0.3 + v * 0.08, 0.18);
       rise(p, 0.52 - v * 0.2, 0.74, 0.22, -0.14);
       rise(p, -0.45, 0.72, 0.15 + v * 0.05, -0.1);
       rise(p, 0.3, 0.6, 0.09, 0.12);
     },
     H(p, v) {                                              // high rolling hills, three deep
       const h = 0.56 + v * 0.2;
+      if ((v * 13) % 1 < 0.5) {                            // about half are rough fells, with a smooth shoulder in front
+        fell(p, 0.3 - v * 0.4, 0.98, h * 1.12, (v * 3) % 1); fell(p, -0.55 + v * 0.2, 0.82, h * 0.72, (v * 7) % 1);
+        rise(p, 0.5, 0.8, h * 0.34, 0.1); rise(p, -0.2, 0.9, h * 0.2, -0.16); return;
+      }
       rise(p, 0.34 - v * 0.5, 0.95, h, 0.14);
       rise(p, -0.52 + v * 0.2, 0.86, h * 0.68, -0.12);
       rise(p, 0.55, 0.78, h * 0.48, 0.1);
