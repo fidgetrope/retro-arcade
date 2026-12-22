@@ -28,8 +28,9 @@
     { name: 'BAT CAVE', air: 60, col: '#2a6ab0',
       floors: [[23, 0, 27], [19, 10, 27], [15, 1, 17], [11, 10, 27], [7, 1, 17], [3, 10, 27]],
       keys: [[22, 18], [4, 14], [23, 10], [3, 6], [24, 2]], start: [2, 21], exit: [12, 1],
-      nasties: [{ k: 'v', c: 15, r0: 20, r1: 22, sp: 30 }, { k: 'v', c: 12, r0: 16, r1: 18, sp: 36 }, { k: 'v', c: 14, r0: 12, r1: 14, sp: 32 },
-                { k: 'v', c: 13, r0: 8, r1: 10, sp: 38 }, { k: 'v', c: 15, r0: 4, r1: 6, sp: 34 }] },
+      // bats hang in the open ends of each floor and swoop high enough to run under
+      nasties: [{ k: 'v', c: 6, r0: 17, r1: 22, sp: 24 }, { k: 'v', c: 21, r0: 13, r1: 18, sp: 28 }, { k: 'v', c: 6, r0: 9, r1: 14, sp: 26 },
+                { k: 'v', c: 21, r0: 5, r1: 10, sp: 30 }, { k: 'v', c: 6, r0: 1, r1: 6, sp: 28 }] },
     // open caverns: lots of headroom, so spikes and gaps can be jumped
     { name: 'SPIKE PIT', air: 60, col: '#a07a1a',
       floors: [[23, 0, 27], [19, 23, 26], [15, 16, 21], [11, 9, 14], [7, 2, 7]],
