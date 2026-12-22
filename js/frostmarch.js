@@ -4,37 +4,82 @@
 (() => {
   const A = Arcade, W = A.W, H = A.H;
   const INK = '#1426b8', SNOW = '#f2f5ff', SKY = '#1426b8';
-  const N = 32, SAVE = 'arcade.frostmarch.pos';
+  const N = 64, SAVE = 'arcade.frostmarch.pos2';
   const VIEW_Y = 34, VIEW_H = 178, HORIZON = 112, EYE = 74, UNIT = 92, FOCAL = 112, FAR = 9.5;
   const DIRS = [[0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1]];
   const DNAME = ['NORTH', 'NORTHEAST', 'EAST', 'SOUTHEAST', 'SOUTH', 'SOUTHWEST', 'WEST', 'NORTHWEST'];
 
   // ---------- the land ----------
-  // . plains  M mountains  F forest  d downs  L lake  X frozen wastes (the edge of the world)
-  // T tower  C citadel  K keep  V village  S standing stones  R ruin
+  // . plains  M mountains  H great hill  d downs  E enclosed fields  F forest  L mere  X wastes (the edge of the world)
+  // B the ice barrier  P ice pinnacles  T tower  C citadel  K keep  V village  S standing stones  R ruin
   const PLACES = [
-    ['T', 6, 27, 'TOWER OF EMBERS'], ['C', 16, 28, 'CITADEL OF HALLOWMERE'], ['V', 11, 25, 'THE VILLAGE OF ASHFORD'],
-    ['S', 4, 21, 'THE NINE SISTERS'], ['K', 23, 24, 'THE KEEP OF BRAMBLE'], ['V', 20, 20, 'THE VILLAGE OF OTTERBY'],
-    ['R', 13, 19, 'THE RUINS OF CALDER'], ['T', 27, 18, 'TOWER OF THE OWL'], ['K', 7, 14, 'THE KEEP OF THORNE'],
-    ['C', 24, 12, 'CITADEL OF RAVENSCAR'], ['S', 15, 11, 'THE SLEEPING KING STONES'], ['R', 3, 9, 'THE RUINS OF ELDMOOR'],
-    ['V', 19, 8, 'THE VILLAGE OF LAST HEARTH'], ['K', 11, 6, 'THE KEEP OF GRIMWALD'], ['T', 28, 5, 'THE WHITE TOWER'],
-    ['C', 16, 2, 'CITADEL OF THE PALE QUEEN']
+    // the south
+    ['T', 11, 55, 'TOWER OF EMBERS'], ['C', 31, 57, 'CITADEL OF HALLOWMERE'], ['V', 19, 52, 'THE VILLAGE OF ASHFORD'],
+    ['V', 27, 50, 'THE VILLAGE OF OTTERBY'], ['V', 36, 52, 'THE VILLAGE OF MILLBROOK'], ['K', 45, 55, 'THE KEEP OF BRAMBLE'],
+    ['S', 6, 47, 'THE NINE SISTERS'], ['R', 53, 59, 'THE DROWNED CHAPEL'], ['T', 57, 50, 'TOWER OF THE HERON'], ['V', 5, 59, 'THE VILLAGE OF COLDHARBOUR'],
+    ['K', 23, 60, 'THE KEEP OF SALTERS GATE'], ['V', 42, 47, 'THE VILLAGE OF HAZELDINE'],
+    // the middle lands
+    ['R', 29, 39, 'THE RUINS OF CALDER'], ['T', 55, 35, 'TOWER OF THE OWL'], ['K', 10, 36, 'THE KEEP OF THORNE'],
+    ['C', 46, 33, 'CITADEL OF RAVENSCAR'], ['S', 33, 30, 'THE SLEEPING KING STONES'], ['R', 4, 28, 'THE RUINS OF ELDMOOR'],
+    ['V', 20, 31, 'THE VILLAGE OF FOXHOLLOW'], ['V', 39, 41, 'THE VILLAGE OF PENNYWELL'], ['K', 60, 28, 'THE KEEP OF EASTWATCH'],
+    ['S', 52, 43, 'THE LONG MEG STONES'], ['C', 16, 43, 'CITADEL OF KINGSMERE'],
+    // the high country
+    ['V', 27, 22, 'THE VILLAGE OF LAST HEARTH'], ['K', 15, 24, 'THE KEEP OF GRIMWALD'], ['T', 43, 25, 'TOWER OF THE RAVEN'],
+    ['R', 9, 14, 'THE LOST ABBEY'], ['K', 33, 17, 'THE KEEP OF THE NARROWS'], ['S', 57, 16, 'THE FROST CIRCLE'], ['T', 51, 20, 'TOWER OF STARS'],
+    // beyond the barrier
+    ['C', 33, 2, 'CITADEL OF THE PALE QUEEN'], ['T', 6, 4, 'THE WHITE TOWER'], ['R', 19, 5, 'THE FROZEN CITY'], ['S', 47, 4, 'THE CROWN OF ICE STONES'], ['K', 59, 6, 'THE KEEP OF RIME']
   ];
-  const KIND = { '.': 'THE PLAINS', M: 'THE MOUNTAINS', F: 'THE FOREST', d: 'THE DOWNS', L: 'THE FROZEN MERE', X: 'THE WASTES' };
+  const BREACHES = [[5, 'THE BEAR STAIR'], [30, 'THE QUEENS ROAD'], [54, 'THE BLUE CLEFT']];    // hidden ways through the barrier
+  const barrierRow = x => 10 + Math.round(Math.sin(x / 5.5) * 1.6 + Math.sin(x / 2.3) * 0.7);
+  // names for stretches of country: [name, centre x, centre y, half width, half height]; the first that fits wins
+  const REGIONS = [
+    ['THE GREYSPINE', 13, 19, 14, 5], ['THE HOARFELLS', 49, 19, 15, 6], ['THE VALE OF SORROW', 32, 18, 5, 6], ['THE CRAGS OF UTHER', 4, 41, 5, 9],
+    ['THE GREYWOOD', 12, 30, 11, 6], ['THE PLAIN OF HOLLIN', 33, 33, 11, 7], ['THE WOLDS', 53, 39, 11, 8], ['THE VALE OF ALDER', 20, 40, 9, 5],
+    ['THE SHIRE OF ASH', 30, 49, 15, 6], ['THE TUMPS', 46, 44, 9, 5], ['THE EMBERWOOD', 11, 55, 9, 6], ['THE MERELANDS', 52, 57, 12, 6],
+    ['THE SOUTH DOWNS', 22, 60, 12, 4], ['THE SUNBACK HILLS', 58, 47, 6, 5]
+  ];
+  const region = (x, y) => y < barrierRow(x) ? 'THE ICE REALM' : (REGIONS.find(([, cx, cy, w, h]) => Math.abs(x - cx) <= w && Math.abs(y - cy) <= h) || ['THE OPEN MARCH'])[0];
+  const KIND = { '.': 'THE PLAINS', M: 'THE MOUNTAINS', H: 'A HIGH HILL', F: 'THE FOREST', d: 'THE DOWNS', E: 'THE FIELDS', L: 'THE FROZEN MERE', X: 'THE WASTES', B: 'THE ICE BARRIER', P: 'THE ICE PINNACLES' };
+  const BLOCKED = 'XB';
   const hash = (x, y, k = 0) => { let h = (x * 374761393 + y * 668265263 + k * 1442695041) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 
   function buildMap() {
     const m = Array.from({ length: N }, (_, y) => Array.from({ length: N }, (_, x) => (x < 1 || y < 1 || x > N - 2 || y > N - 2) ? 'X' : '.'));
     const set = (x, y, ch) => { if (x > 0 && y > 0 && x < N - 1 && y < N - 1) m[y][x] = ch; };
-    const blob = (cx, cy, r, ch) => { for (let y = cy - r; y <= cy + r; y++) for (let x = cx - r; x <= cx + r; x++) if (Math.hypot(x - cx, y - cy) <= r + hash(x, y, 7) * 0.8 - 0.4) set(x, y, ch); };
-    const range = pts => { for (let i = 1; i < pts.length; i++) { const [ax, ay] = pts[i - 1], [bx, by] = pts[i], n = Math.max(Math.abs(bx - ax), Math.abs(by - ay));
-      for (let s = 0; s <= n; s++) { const x = Math.round(ax + (bx - ax) * s / n), y = Math.round(ay + (by - ay) * s / n); set(x, y, 'M'); if (hash(x, y, 3) < 0.45) set(x, y + 1, 'M'); } } };
-    for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) if (hash(x, y, 1) < 0.07) set(x, y, 'd');
-    blob(6, 27, 3, 'F'); blob(25, 27, 3, 'F'); blob(10, 17, 2, 'F'); blob(27, 17, 3, 'F'); blob(5, 4, 3, 'F'); blob(21, 15, 2, 'F');
-    blob(17, 23, 1, 'd'); blob(9, 22, 1, 'd'); blob(22, 5, 2, 'd'); blob(9, 11, 1, 'L'); blob(19, 26, 1, 'L'); blob(29, 10, 1, 'L');
-    range([[1, 15], [6, 17], [8, 20]]); range([[12, 14], [18, 14], [20, 11]]); range([[25, 8], [30, 8]]);
-    range([[8, 2], [13, 4]]); range([[19, 3], [24, 2]]); range([[30, 21], [26, 22]]); range([[2, 30], [2, 24]]);
-    for (const [ch, x, y] of PLACES) set(x, y, ch);
+    const patch = (cx, cy, rx, ry, ch, density = 1) => { for (let y = cy - ry - 1; y <= cy + ry + 1; y++) for (let x = cx - rx - 1; x <= cx + rx + 1; x++)
+      if (Math.hypot((x - cx) / rx, (y - cy) / ry) <= 0.85 + hash(x, y, 7) * 0.35 && hash(x, y, 11) < density) set(x, y, ch); };
+    const along = (pts, fn) => { for (let i = 1; i < pts.length; i++) { const [ax, ay] = pts[i - 1], [bx, by] = pts[i], n = Math.max(Math.abs(bx - ax), Math.abs(by - ay));
+      for (let s = 0; s <= n; s++) fn(Math.round(ax + (bx - ax) * s / n), Math.round(ay + (by - ay) * s / n)); } };
+    const range = (pts, thick = 2) => along(pts, (x, y) => { for (let k = 0; k < thick; k++) if (k === 0 || hash(x, y, 3 + k) < 0.75) set(x, y + k, 'M');
+      if (hash(x, y, 13) < 0.3) set(x, y - 1, 'M'); if (hash(x, y, 17) < 0.35) set(x + (hash(x, y, 19) < 0.5 ? -1 : 1), y + thick, 'H'); });
+    const valley = pts => along(pts, (x, y) => { set(x, y, '.'); set(x + 1, y, '.'); });
+
+    for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) if (hash(x, y, 1) < 0.035) set(x, y, hash(x, y, 2) < 0.6 ? 'd' : 'F');
+    // forests
+    patch(12, 30, 10, 5, 'F', 0.92); patch(11, 55, 7, 5, 'F', 0.9); patch(52, 26, 5, 3, 'F'); patch(40, 58, 5, 3, 'F'); patch(58, 56, 4, 4, 'F'); patch(24, 26, 4, 2, 'F'); patch(36, 37, 3, 2, 'F');
+    // open plain stays open
+    patch(33, 33, 9, 5, '.');
+    // enclosed farmland
+    patch(29, 49, 12, 5, 'E', 0.72); patch(40, 43, 5, 3, 'E', 0.7); patch(20, 32, 3, 2, 'E', 0.8); patch(27, 22, 3, 2, 'E', 0.6); patch(6, 59, 3, 2, 'E', 0.7);
+    // hills and downs
+    patch(53, 39, 9, 7, 'd', 0.55); patch(46, 45, 7, 4, 'H', 0.45); patch(22, 60, 10, 2, 'd', 0.6); patch(58, 47, 4, 4, 'H', 0.6); patch(20, 40, 8, 4, '.'); patch(17, 37, 7, 1, 'H', 0.7); patch(23, 45, 6, 1, 'H', 0.6);
+    // meres
+    patch(51, 57, 4, 2, 'L', 0.75); patch(46, 60, 3, 1, 'L'); patch(59, 61, 3, 1, 'L'); patch(30, 55, 2, 1, 'L'); patch(8, 44, 2, 1, 'L'); patch(38, 27, 2, 1, 'L'); patch(21, 14, 2, 1, 'L');
+    // the great ranges, and the valleys that cut through them
+    range([[1, 21], [7, 18], [13, 21], [19, 17], [26, 19]], 3); range([[2, 15], [9, 17], [14, 14]]); range([[16, 23], [23, 24]]);
+    range([[37, 20], [42, 16], [48, 18], [55, 14], [62, 17]], 3); range([[40, 23], [47, 23], [54, 24], [62, 22]]); range([[36, 13], [41, 12]]);
+    range([[26, 14], [28, 20], [27, 24]]); range([[37, 25], [36, 19], [38, 14]]);
+    range([[2, 33], [5, 40], [3, 49]]); range([[50, 29], [57, 31], [62, 33]]); range([[62, 45], [56, 52]]); range([[14, 47], [20, 47]], 1); range([[33, 62], [40, 62]], 1);
+    valley([[11, 25], [11, 20], [10, 15], [10, 12]]); valley([[22, 25], [22, 19], [21, 16]]); valley([[32, 27], [32, 20], [33, 17], [31, 12]]); valley([[48, 27], [49, 21], [51, 18], [54, 12]]);
+    // the ice realm, with tongues of ice creeping south
+    for (let x = 1; x < N - 1; x++) for (let y = 1; y < barrierRow(x); y++) { m[y][x] = hash(x, y, 23) < 0.09 ? 'P' : '.'; }
+    range([[12, 2], [16, 7]], 1); range([[25, 3], [27, 7]], 1); range([[40, 2], [39, 8]], 1); range([[52, 2], [56, 4]], 1); patch(12, 6, 3, 2, 'L'); patch(43, 7, 2, 1, 'L');
+    patch(2, 24, 2, 2, 'P', 0.7); patch(17, 12, 2, 2, 'P', 0.7); patch(45, 29, 2, 1, 'P', 0.8); patch(61, 40, 1, 3, 'P', 0.8); patch(1, 56, 1, 2, 'P'); patch(34, 23, 1, 1, 'P');
+    // the barrier: two leagues thick, so nothing slips through cornerwise
+    for (let x = 1; x < N - 1; x++) { const b = barrierRow(x); set(x, b, 'B'); set(x, b + 1, 'B'); }
+    for (const [bx] of BREACHES) { let x = bx; for (let y = barrierRow(bx) - 2; y <= barrierRow(bx) + 3; y++) { set(x, y, '.'); set(x + 1, y, '.'); } 
+      set(bx - 1, barrierRow(bx) + 2, 'P'); set(bx + 2, barrierRow(bx) + 2, 'P'); }
+    for (const [ch, x, y] of PLACES) { set(x, y, ch); }
     return m;
   }
 
@@ -152,6 +197,43 @@
         for (let i = 0; i < 3; i++) p.stroke([[cx - w * (0.55 - i * 0.2), h * 0.05], [cx - w * (0.45 - i * 0.2), h * 0.3]], INK); p.stroke([[cx - w, 0], [cx + w, 0]], INK); };
       hump(-0.4 + v * 0.2, 0.62, 0.26 + v * 0.1); hump(0.42, 0.55, 0.19);
     },
+    H(p, v) {                                              // one great rounded hill, sometimes ringed by old ditches
+      const h = 0.52 + v * 0.22, pts = [[-1.2, 0], [-0.95, h * 0.3], [-0.6, h * 0.72], [-0.2, h * 0.97], [0.15, h], [0.55, h * 0.78], [0.9, h * 0.36], [1.2, 0]];
+      p.shape(pts, SNOW, INK);
+      if (p.s > 14) for (let i = 0; i < 5; i++) p.stroke([[0.4 + i * 0.13, h * (0.72 - i * 0.14)], [0.3 + i * 0.13, h * (0.4 - i * 0.08)]], INK);
+      if (v < 0.4) for (const k of [0.62, 0.34]) p.stroke([[-(1.02 - k * 0.62), h * k - 0.02], [-0.25, h * k + 0.04], [0.3, h * k + 0.03], [1.02 - k * 0.62, h * k - 0.03]], INK);
+      else if (v > 0.7) p.shape([[0.05, h], [0.11, h + 0.1], [0.19, h + 0.1], [0.25, h * 0.99]], SNOW, INK);
+    },
+    E(p, v) {                                              // enclosed fields: a far hedge, ploughed strips, a stone wall and a gate
+      for (let x = -1.0; x <= 1.01; x += 0.2) { const r = 0.06 + hash(Math.round(x * 10), Math.floor(v * 97)) * 0.04; p.shape([[x - 0.12, 0.17], [x - r, 0.17 + r], [x, 0.19 + r], [x + r, 0.17 + r], [x + 0.12, 0.17]], INK, INK); }
+      for (let k = -2; k <= 2; k++) p.stroke([[k * 0.34, 0.16], [k * 0.44, 0.07]], INK);
+      p.stroke([[-1.05, 0.17], [-1.15, 0]], INK); p.stroke([[1.05, 0.17], [1.15, 0]], INK);
+      const gx = v < 0.5 ? -0.45 : 0.4;
+      for (const [a, b] of [[-1.15, gx - 0.17], [gx + 0.17, 1.15]]) { p.box(a, 0, b, 0.075, SNOW, INK); if (p.s > 28) for (let x = a + 0.08; x < b - 0.03; x += 0.12) p.stroke([[x, 0], [x + 0.025, 0.075]], INK); }
+      for (const y of [0.02, 0.055, 0.09]) p.stroke([[gx - 0.17, y], [gx + 0.17, y]], INK);
+      for (const x of [-0.17, 0, 0.17]) p.stroke([[gx + x, 0], [gx + x, 0.11]], INK);
+      if (v > 0.72) tree(p, -gx, 0.15, 0.42, 1);
+    },
+    B(p, v) {                                              // the ice barrier: a towering cliff of ice, neighbouring stretches running together
+      const h = 1.0 + v * 0.3;
+      const top = [[-1.25, h * 0.88], [-1.0, h * 1.06], [-0.86, h * 0.86], [-0.6, h * 0.93], [-0.42, h * 1.16], [-0.3, h * 0.92], [-0.02, h * 0.98], [0.16, h * 0.82], [0.4, h * 1.1], [0.6, h * 0.9], [0.86, h * 1.02], [1.25, h * 0.9]];
+      p.shape([[-1.25, 0], ...top, [1.25, 0]], SNOW); p.stroke(top, INK);
+      // deep crevasses, solid and tapering
+      for (const [x, y1, y0, w] of [[-0.86, 0.86, 0.12, 0.09], [-0.3, 0.92, 0.42, 0.07], [0.16, 0.82, 0, 0.12], [0.6, 0.9, 0.3, 0.08]])
+        p.shape([[x, h * y1], [x + w * 0.9, h * (y0 + y1) * 0.55], [x + w * 0.35, h * y0], [x + w * 0.2, h * (y0 + y1) * 0.45]], INK);
+      // the fluted face
+      if (p.s > 12) for (const [x, y1, y0] of [[-1.08, 0.8, 0.3], [-0.62, 0.78, 0.04], [-0.5, 0.95, 0.5], [-0.08, 0.7, 0.2], [0.4, 0.96, 0.22], [0.48, 0.6, 0.04], [0.94, 0.82, 0.36], [1.06, 0.62, 0.1]]) p.stroke([[x, h * y1], [x + 0.03, h * (y0 + y1) / 2], [x, h * y0]], INK);
+      for (const [a, b] of [[-1.25, -0.7], [-0.36, 0.06], [0.72, 1.25]]) p.stroke([[a, 0.02], [(a + b) / 2, 0.1], [b, 0.02]], INK);      // fallen ice at the foot
+    },
+    P(p, v) {                                              // blocks and blades of ice heaved up out of the snow
+      for (const [x, w, h, lean] of [[-0.5, 0.3, 0.46, -0.12], [0.08, 0.36, 0.7, 0.1], [0.58, 0.26, 0.36, 0.14]]) {
+        const hh = h * (0.8 + ((v * (x + 2) * 7) % 1) * 0.4);
+        p.shape([[x - w, 0], [x - w * 0.7 + lean, hh * 0.66], [x - w * 0.15 + lean, hh * 0.58], [x + w * 0.2 + lean, hh], [x + w * 0.75 + lean * 0.5, hh * 0.5], [x + w, 0]], SNOW, INK);
+        p.shape([[x + w * 0.2 + lean, hh], [x + w * 0.75 + lean * 0.5, hh * 0.5], [x + w, 0], [x + w * 0.55, 0], [x + w * 0.3 + lean * 0.5, hh * 0.45]], null, INK);
+        if (p.s > 20) for (const k of [0.5, 0.68]) p.stroke([[x + w * k + lean * 0.4, hh * 0.4], [x + w * (k + 0.12), hh * 0.08]], INK);
+        p.stroke([[x - w * 0.7 + lean, hh * 0.66], [x - w * 0.25, hh * 0.3], [x - w * 0.4, 0]], INK);
+      }
+    },
     T(p) { turret(p, 0, 0.17, 1.02, 0.34); door(p, 0, 0.085, 0.27); p.stroke([[0, 1.36], [0, 1.54]], SNOW); p.shape([[0, 1.54], [0.2, 1.5], [0, 1.45]], SNOW, INK); },
     C(p) {
       turret(p, -0.78, 0.15, 0.66, 0.26); turret(p, 0.78, 0.15, 0.66, 0.26); turret(p, 0.2, 0.17, 0.95, 0.3); turret(p, -0.28, 0.13, 0.8, 0.22);
@@ -193,7 +275,9 @@
     ctx.fillStyle = SNOW; ctx.fillRect(0, HORIZON, W, VIEW_Y + VIEW_H - HORIZON);
     // snow drifts: short strokes that thin out toward the horizon and shift as you move
     ctx.fillStyle = INK;
-    for (let i = 0; i < 70; i++) { const d = hash(i, x * 41 + y, dir), yy = HORIZON + 3 + Math.floor(d * d * 92), len = 1 + Math.floor((yy - HORIZON) / 14); ctx.fillRect(Math.floor(hash(i, y * 37 + x, 2) * W), yy, len, 1); }
+    const icy = y < barrierRow(x);
+    for (let i = 0; i < (icy ? 26 : 70); i++) { const d = hash(i, x * 41 + y, dir), yy = HORIZON + 3 + Math.floor(d * d * 92), len = 1 + Math.floor((yy - HORIZON) / 14), xx = Math.floor(hash(i, y * 37 + x, 2) * W);
+      if (icy) line(ctx, [xx, yy], [xx + len * 3, yy + (i % 2 ? len : -len)], INK); else ctx.fillRect(xx, yy, len, 1); }
     const [vx, vy] = DIRS[dir], L = Math.hypot(vx, vy), fx = vx / L, fy = vy / L, list = [];
     for (let dy = -10; dy <= 10; dy++) for (let dx = -10; dx <= 10; dx++) {
       const mx = x + dx, my = y + dy, ch = (mx < 0 || my < 0 || mx >= N || my >= N) ? 'X' : map[my][mx];
@@ -213,15 +297,16 @@
   function make() {
     const map = buildMap();
     const names = {}; for (const [, x, y, n] of PLACES) names[x + ',' + y] = n;
-    let pos = { x: 6, y: 27, dir: 0 }, mode = 'title', clock = 0, msg = '', msgT = 0;
-    try { const s = JSON.parse(localStorage.getItem(SAVE)); if (s && map[s.y] && map[s.y][s.x] && map[s.y][s.x] !== 'X') pos = s; } catch (e) { /* start at the tower */ }
+    let pos = { x: 11, y: 55, dir: 0 }, mode = 'title', clock = 0, msg = '', msgT = 0;
+    try { const s = JSON.parse(localStorage.getItem(SAVE)); if (s && map[s.y] && map[s.y][s.x] && !BLOCKED.includes(map[s.y][s.x])) pos = s; } catch (e) { /* start at the tower */ }
     const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(pos)); } catch (e) { /* carry on */ } };
+    for (const [bx, n] of BREACHES) for (let y = barrierRow(bx) - 1; y <= barrierRow(bx) + 2; y++) { names[bx + ',' + y] = n; names[(bx + 1) + ',' + y] = n; }
     const here = (x, y) => names[x + ',' + y] || KIND[map[y][x]];
     const ahead = () => { const [vx, vy] = DIRS[pos.dir]; return [pos.x + vx, pos.y + vy]; };
 
     function walk() {
       const [nx, ny] = ahead();
-      if (map[ny][nx] === 'X') { msg = 'THE WASTES CANNOT BE CROSSED'; msgT = 1.8; A.beep(120, .2, 'square', .05); return; }
+      if (BLOCKED.includes(map[ny][nx])) { msg = map[ny][nx] === 'B' ? 'THE ICE BARRIER BARS THE WAY' : 'THE WASTES CANNOT BE CROSSED'; msgT = 1.8; A.beep(120, .2, 'square', .05); return; }
       pos.x = nx; pos.y = ny; save(); A.beep(180, .05, 'square', .05); setTimeout(() => A.beep(140, .05, 'square', .04), 90);
     }
     function update(dt) {
@@ -241,28 +326,35 @@
     function drawMap(ctx) {
       ctx.fillStyle = SNOW; ctx.fillRect(0, 0, W, H);
       A.text(ctx, 'THE FROSTMARCH', W / 2, 6, INK, 2, 'center');
-      const C = 6, ox = (W - N * C) / 2, oy = 24;
+      const C = 3, ox = (W - N * C) / 2, oy = 24;
       for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
         const ch = map[y][x], px = ox + x * C, py = oy + y * C; ctx.fillStyle = INK;
-        if (ch === 'M') { ctx.fillRect(px + 2, py + 1, 2, 1); ctx.fillRect(px + 1, py + 2, 4, 2); ctx.fillRect(px, py + 4, 6, 1); }
-        else if (ch === 'F') { ctx.fillRect(px + 1, py, 3, 1); ctx.fillRect(px, py + 1, 5, 2); ctx.fillRect(px + 1, py + 3, 3, 1); ctx.fillRect(px + 2, py + 4, 1, 2); }
-        else if (ch === 'd') { ctx.fillRect(px + 2, py + 3, 2, 1); ctx.fillRect(px + 1, py + 4, 1, 1); ctx.fillRect(px + 4, py + 4, 1, 1); }
-        else if (ch === 'L') ctx.fillRect(px, py + 2, 6, 3);
-        else if (ch === 'X') { if ((x + y) % 2) ctx.fillRect(px + 2, py + 2, 2, 2); }
-        else if (ch !== '.') { ctx.fillRect(px, py, 6, 6); ctx.fillStyle = SNOW; if (ch === 'T') { ctx.fillRect(px, py, 2, 6); ctx.fillRect(px + 4, py, 2, 6); } else if (ch === 'V') ctx.fillRect(px + 2, py + 2, 2, 2); else if (ch === 'S') { ctx.fillRect(px + 2, py, 2, 6); } else if (ch === 'K') ctx.fillRect(px + 2, py, 2, 2); else if (ch === 'R') { ctx.fillRect(px + 3, py, 3, 3); } }
+        if (ch === 'M') { ctx.fillRect(px + 1, py, 1, 1); ctx.fillRect(px, py + 1, 3, 2); }
+        else if (ch === 'H') { ctx.fillRect(px + 1, py + 1, 1, 1); ctx.fillRect(px, py + 2, 1, 1); ctx.fillRect(px + 2, py + 2, 1, 1); }
+        else if (ch === 'F') { ctx.fillRect(px, py, 2, 2); ctx.fillRect(px + 2, py + 2, 1, 1); }
+        else if (ch === 'd') ctx.fillRect(px + 1, py + 1, 1, 1);
+        else if (ch === 'E') { ctx.fillRect(px, py + 2, 3, 1); ctx.fillRect(px, py, 1, 2); }
+        else if (ch === 'L') { ctx.fillRect(px, py, 3, 1); ctx.fillRect(px, py + 2, 3, 1); }
+        else if (ch === 'B') ctx.fillRect(px, py, 3, 3);
+        else if (ch === 'P') ctx.fillRect(px + 1, py, 1, 3);
+        else if (ch === 'X') { if ((x + y) % 2) ctx.fillRect(px + 1, py + 1, 1, 1); }
+        else if (ch !== '.') { ctx.fillStyle = '#e01050'; ctx.fillRect(px, py, 3, 3); }
       }
-      if (((clock * 3) | 0) % 2 === 0) { const px = ox + pos.x * C, py = oy + pos.y * C, [vx, vy] = DIRS[pos.dir]; ctx.fillStyle = '#e01050'; ctx.fillRect(px, py, 6, 6); ctx.fillRect(px + 2 + vx * 5, py + 2 + vy * 5, 3, 3); }
-      A.text(ctx, here(pos.x, pos.y), W / 2, 224, INK, 1, 'center');
+      if (((clock * 3) | 0) % 2 === 0) { const px = ox + pos.x * C, py = oy + pos.y * C, [vx, vy] = DIRS[pos.dir]; ctx.fillStyle = '#e01050'; ctx.fillRect(px - 1, py - 1, 5, 5); ctx.fillRect(px + vx * 5, py + vy * 5, 3, 3); }
+      A.text(ctx, here(pos.x, pos.y) + ' - ' + region(pos.x, pos.y), W / 2, 224, INK, 1, 'center');
       A.text(ctx, 'DOWN OR FIRE: LOOK AGAIN', W / 2, 242, INK, 1, 'center');
     }
 
+    const scene = document.createElement('canvas'); scene.width = W; scene.height = H; let drawn = '';
     function draw(ctx) {
       if (mode === 'map') return drawMap(ctx);
       ctx.fillStyle = SNOW; ctx.fillRect(0, 0, W, H);
-      drawView(ctx, map, pos.x, pos.y, pos.dir);
+      const view = pos.x + ',' + pos.y + ',' + pos.dir;
+      if (view !== drawn) { drawView(scene.getContext('2d'), map, pos.x, pos.y, pos.dir); drawn = view; }
+      ctx.drawImage(scene, 0, VIEW_Y, W, VIEW_H, 0, VIEW_Y, W, VIEW_H);
       A.text(ctx, (names[pos.x + ',' + pos.y] ? 'AERIN STANDS AT' : 'AERIN STANDS IN'), W / 2, 4, INK, 1, 'center');
       A.text(ctx, here(pos.x, pos.y), W / 2, 12, INK, 2, 'center');
-      A.text(ctx, 'LOOKING ' + DNAME[pos.dir], W / 2, 26, INK, 1, 'center');
+      A.text(ctx, region(pos.x, pos.y) + ' - LOOKING ' + DNAME[pos.dir], W / 2, 26, INK, 1, 'center');
       ctx.fillStyle = INK; ctx.fillRect(0, VIEW_Y + VIEW_H, W, 1);
       const [nx, ny] = ahead();
       A.text(ctx, msgT > 0 ? msg : 'AHEAD: ' + here(nx, ny), W / 2, 219, msgT > 0 ? '#e01050' : INK, 1, 'center');
@@ -277,7 +369,7 @@
     }
 
     A.debug = A.debug || {};
-    A.debug.frostmarch = { map, pos: () => pos, go: (x, y, dir) => { pos = { x, y, dir }; mode = 'look'; }, draw, places: PLACES };
+    A.debug.frostmarch = { map, region, blocked: BLOCKED, breaches: BREACHES, barrierRow, pos: () => pos, go: (x, y, dir) => { pos = { x, y, dir }; mode = 'look'; }, draw, places: PLACES };
     return { update, draw };
   }
 
