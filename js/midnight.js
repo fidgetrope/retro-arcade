@@ -213,7 +213,8 @@
           ? { k: 'v', art: n.art, x: n.c * T, y: n.r0 * T, a: n.r0 * T, b: n.r1 * T, dir: 1, sp: n.sp * sp }
           : { k: 'b', art: n.art, x: n.c0 * T, y: n.r0 * T, a: n.c0 * T, b: n.c1 * T, ay: n.r0 * T, by: n.r1 * T, dir: 1, dy: 1, sp: n.sp * sp });
     }
-    function spawnAt(s) { g.room = s.ri; p = newBody(s.x, s.y); loadNasties(); g.visited.add(g.room); g.jb = 0; acc = 0; stand = 0; }
+    function mendFloors() { grids[g.room] = buildGrid(g.room); cr = {}; }     // crumbled floors come back when you re-enter or lose a life
+    function spawnAt(s) { g.room = s.ri; p = newBody(s.x, s.y); mendFloors(); loadNasties(); g.visited.add(g.room); g.jb = 0; acc = 0; stand = 0; }
     function clearIn() { const pr = A.input.pressed; pr.up = pr.down = pr.left = pr.right = pr.fire = false; }
     function toast(text) { g.toast = { text, t: 2.2 }; }
 
@@ -256,7 +257,7 @@
       const ev = stepPlayer(p, { l: inp.left, r: inp.right, j: jump }, tile);
       if (g.jb > 0) g.jb -= STEP;
       const s = { ri: g.room, p };
-      if (transit(s)) { g.room = s.ri; g.visited.add(g.room); loadNasties(); writeSave(); }
+      if (transit(s)) { g.room = s.ri; g.visited.add(g.room); mendFloors(); loadNasties(); writeSave(); }
       if (ev === 'dead') return die();
       if (g.inv > 0) g.inv -= STEP;
       // crumbling floors
