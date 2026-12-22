@@ -11,7 +11,7 @@
 
   // ---------- the land ----------
   // . plains  M mountains  H great hill  d downs  F forest  L mere  X wastes (the edge of the world)
-  // B the ice barrier  P ice pinnacles  T tower  C citadel  K keep  V village  S standing stones  R ruin
+  // B the ice barrier  P ice pinnacles  T tower  C citadel  K keep  V village  S standing stones  R ruin  W hawthorns  Y lone yew
   const PLACES = [
     // the south
     ['T', 11, 55, 'TOWER OF EMBERS'], ['C', 31, 57, 'CITADEL OF HALLOWMERE'], ['V', 19, 52, 'THE VILLAGE OF ASHFORD'],
@@ -39,7 +39,7 @@
     ['THE HEATHER DOWNS', 22, 60, 12, 4], ['THE BROOM HILLS', 58, 47, 6, 5]
   ];
   const region = (x, y) => y < barrierRow(x) ? 'THE ICE REALM' : (REGIONS.find(([, cx, cy, w, h]) => Math.abs(x - cx) <= w && Math.abs(y - cy) <= h) || ['THE OPEN MARCH'])[0];
-  const KIND = { '.': 'THE PLAINS', M: 'THE MOUNTAINS', H: 'A HIGH HILL', F: 'THE FOREST', d: 'THE DOWNS', L: 'THE FROZEN MERE', X: 'THE WASTES', B: 'THE ICE BARRIER', P: 'THE ICE PINNACLES' };
+  const KIND = { '.': 'THE PLAINS', M: 'THE MOUNTAINS', H: 'A HIGH HILL', F: 'THE FOREST', d: 'THE DOWNS', L: 'THE FROZEN MERE', X: 'THE WASTES', B: 'THE ICE BARRIER', P: 'THE ICE PINNACLES', W: 'THE HAWTHORNS', Y: 'A LONE YEW' };
   const BLOCKED = 'XB';
   const hash = (x, y, k = 0) => { let h = (x * 374761393 + y * 668265263 + k * 1442695041) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 
@@ -79,6 +79,9 @@
     for (let x = 1; x < N - 1; x++) { const b = barrierRow(x); set(x, b, 'B'); set(x, b + 1, 'B'); }
     for (const [bx] of BREACHES) { let x = bx; for (let y = barrierRow(bx) - 2; y <= barrierRow(bx) + 3; y++) { set(x, y, '.'); set(x + 1, y, '.'); } 
       set(bx - 1, barrierRow(bx) + 2, 'P'); set(bx + 2, barrierRow(bx) + 2, 'P'); }
+    // a few hawthorn outcrops and lone yews, only on open ground
+    for (const [ch, spots] of [['W', [[13, 49], [24, 58], [33, 42], [18, 34], [50, 41], [57, 23], [6, 17], [38, 50]]], ['Y', [[9, 49], [35, 21], [22, 39], [49, 51], [59, 38]]]])
+      for (const [x, y] of spots) if (m[y][x] === '.') m[y][x] = ch;
     for (const [ch, x, y] of PLACES) { set(x, y, ch); }
     return m;
   }
@@ -160,6 +163,45 @@
     const dab = (dx, dy, w) => p.stroke([[x + (dx - w) * rx, cy + dy * ry], [x + (dx - w / 2) * rx, cy + (dy + 0.1) * ry], [x + (dx + w / 2) * rx, cy + (dy + 0.1) * ry], [x + (dx + w) * rx, cy + dy * ry]], SNOW);
     dab(-0.4, 0.3, 0.2); dab(0.18, 0.52, 0.18); dab(0.42, 0.0, 0.18);
     if (p.s * h > 30) { dab(-0.55, -0.22, 0.16); dab(0, -0.05, 0.16); p.stroke([[x, y], [x, cy - ry * 0.35], [x - rx * 0.35, cy - ry * 0.05]], SNOW); p.stroke([[x, cy - ry * 0.55], [x + rx * 0.3, cy - ry * 0.25]], SNOW); }
+  }
+  // a windswept hawthorn: a crooked trunk and bare twisting limbs, all bowed the same way by the wind.
+  // Each branch has a pale edge and a dark heart, so it shows against both sky and snow.
+  function thorn(p, x, h, k) {
+    const limbs = [], deep = p.s * h > 55 ? 5 : p.s * h > 26 ? 4 : 3;
+    let n = 0; const r = () => hash(++n, k, 31);
+    function grow(ax, ay, ang, len, d) {                    // ang is measured from upright, positive is downwind
+      const low = h * 0.3, clamp = a => Math.max(-1.25, Math.min(1.28, a));      // limbs never trail on the ground
+      const bend = clamp(ang + (r() - 0.5) * 0.9), mx = ax + Math.sin(bend) * len * 0.55, my = Math.max(low, ay + Math.cos(bend) * len * 0.55);
+      const turn = clamp(ang + 0.22 + (r() - 0.5) * 0.5), reach = turn > 0.4 ? 0.68 : 0.46;   // the wind draws them out downwind
+      const bx = mx + Math.sin(turn) * len * reach, by = Math.max(low, my + Math.cos(turn) * len * 0.5);
+      limbs.push([[ax, ay], [mx, my], [bx, by], d]);
+      if (d >= deep) return;
+      grow(bx, by, turn - 0.75 + r() * 0.3, len * 0.76, d + 1);
+      grow(bx, by, turn + 0.55 + r() * 0.3, len * 0.8, d + 1);
+      if (d < 3) grow(mx, my, turn + (r() < 0.5 ? -1.2 : 1.15), len * 0.56, d + 2);
+    }
+    const tx = x + h * 0.14, ty = h * 0.32;
+    for (const [a, l] of [[-0.85, 0.24], [0.05, 0.27], [0.75, 0.3], [1.3, 0.24]]) grow(tx, ty, a, h * l, 1);
+    const dot = 1 / p.s;
+    for (const [a, b, c] of limbs) for (const [dx, dy] of [[-dot, 0], [dot, 0], [0, -dot], [0, dot]]) p.stroke([a, b, c].map(([u, w]) => [u + dx, w + dy]), SNOW);
+    const t = h * 0.06;
+    p.shape([[x - t * 1.5, 0], [x - t * 0.6, h * 0.14], [tx - t * 0.7, ty], [tx + t * 0.7, ty], [x + t * 0.8, h * 0.12], [x + t * 1.6, 0]], INK, SNOW);
+    for (const [a, b, c, d] of limbs) { p.stroke([a, b, c], INK); if (d < 3 && p.s * h > 30) p.stroke([a, b, c].map(([u, w]) => [u + dot, w]), INK); }
+  }
+  // an old yew: a short, fluted trunk under a broad, dense, dark crown that hangs low
+  function yew(p, h, k) {
+    const t = h * 0.13;
+    p.shape([[-t * 1.7, 0], [-t * 0.9, h * 0.12], [-t, h * 0.4], [t, h * 0.4], [t * 0.9, h * 0.12], [t * 1.7, 0]], INK, SNOW);
+    for (const u of [-0.45, 0.1, 0.55]) p.stroke([[t * u * 1.5, 0.01], [t * u, h * 0.16], [t * u * 1.1, h * 0.34]], SNOW);
+    const crown = [], n = 46;
+    for (let i = 0; i < n; i++) { const a = Math.PI * 2 * i / n, j = (i % 2 ? 0.93 : 1.03) + (hash(i, k, 41) - 0.5) * 0.12, c = Math.cos(a), q = Math.sin(a);
+      crown.push([c * h * 0.66 * j, h * 0.6 + q * h * (q > 0 ? 0.46 : 0.3) * j]); }
+    p.shape(crown, INK, SNOW);
+    if (p.s * h < 14) return;
+    let m = 0; const sprig = (u, v) => { const du = (hash(++m, k, 43) - 0.5) * 0.14, dv = (hash(m, k, 44) - 0.5) * 0.1, w = 0.05 + hash(m, k, 45) * 0.06;
+      p.stroke([[(u + du - w) * h, (v + dv - 0.04) * h], [(u + du) * h, (v + dv) * h], [(u + du + w) * h, (v + dv - 0.025) * h]], SNOW); };
+    sprig(0, 0.92); sprig(-0.24, 0.8); sprig(0.22, 0.78); sprig(-0.4, 0.62); sprig(0.02, 0.66); sprig(0.42, 0.6);
+    if (p.s * h > 30) { sprig(-0.2, 0.52); sprig(0.22, 0.48); sprig(-0.46, 0.44); sprig(0.5, 0.42); sprig(0, 0.4); }
   }
   const windowAt = (p, x, y, w, h) => { p.box(x - w, y, x + w, y + h, INK); if (p.s > 50) { p.stroke([[x, y], [x, y + h]], SNOW); p.stroke([[x - w, y + h / 2], [x + w, y + h / 2]], SNOW); } };
   function cottage(p, x, w, wall, roof, beams) {           // low walls, deep thatch, chimney and a little door
@@ -299,6 +341,11 @@
       cottage(p, -0.18, 0.2, 0.14, 0.17);
       for (const [a, b] of [[-1.1, -0.5], [0.3, 1.12]]) { p.box(a, -0.05, b, 0.035, SNOW, INK); if (p.s > 30) for (let x = a + 0.07; x < b - 0.03; x += 0.11) p.stroke([[x, -0.05], [x + 0.02, 0.035]], INK); }
     },
+    W(p, v) {                                              // a little outcrop of hawthorns
+      const k = Math.floor(v * 9973);
+      thorn(p, -0.72, 0.62 + v * 0.12, k + 1); thorn(p, 0.68, 0.5 + ((v * 7) % 1) * 0.16, k + 2); thorn(p, -0.02, 0.88 + ((v * 3) % 1) * 0.16, k + 3);
+    },
+    Y(p, v) { yew(p, 0.98 + v * 0.2, Math.floor(v * 9973)); },
     S(p) {
       const stone = (x, w, h, lean) => { p.shape([[x - w, 0], [x - w + lean, h], [x + w * 0.6 + lean, h + 0.04], [x + w, 0]], SNOW, INK); p.shape([[x + w * 0.1 + lean, h], [x + w * 0.6 + lean, h + 0.04], [x + w, 0], [x + w * 0.2, 0]], INK); };
       stone(-0.8, 0.12, 0.4, 0.04); stone(-0.34, 0.13, 0.62, 0); stone(0.14, 0.13, 0.64, 0); p.box(-0.52, 0.63, 0.34, 0.76, SNOW, INK); stone(0.62, 0.12, 0.48, -0.03); stone(0.95, 0.08, 0.26, 0.05);
@@ -370,7 +417,7 @@
       const v = hash(o.mx, o.my, 5);
       const cx = W / 2 + o.s / o.f * FOCAL, base = HORIZON + EYE / o.f, size = UNIT / o.f;
       if ('TCKR'.includes(o.ch)) mirrored(ctx, ART[o.ch], v, Math.round(cx), base, size);
-      else ART[o.ch](pen(ctx, cx, base, size, hash(o.mx, o.my, 9) < 0.5 ? -1 : 1), v);
+      else ART[o.ch](pen(ctx, cx, base, size, o.ch === 'W' ? (fy > 0 ? -1 : 1) : hash(o.mx, o.my, 9) < 0.5 ? -1 : 1), v);
     }
     despeckle(ctx);
     ctx.restore();
@@ -414,6 +461,8 @@
         if (ch === 'M') { ctx.fillRect(px + 1, py, 1, 1); ctx.fillRect(px, py + 1, 3, 2); }
         else if (ch === 'H') { ctx.fillRect(px + 1, py + 1, 1, 1); ctx.fillRect(px, py + 2, 1, 1); ctx.fillRect(px + 2, py + 2, 1, 1); }
         else if (ch === 'F') { ctx.fillRect(px, py, 2, 2); ctx.fillRect(px + 2, py + 2, 1, 1); }
+        else if (ch === 'W') { ctx.fillRect(px, py, 1, 1); ctx.fillRect(px + 2, py, 1, 1); ctx.fillRect(px + 1, py + 1, 1, 2); }
+        else if (ch === 'Y') { ctx.fillRect(px + 1, py, 1, 3); ctx.fillRect(px, py + 1, 3, 1); }
         else if (ch === 'd') ctx.fillRect(px + 1, py + 1, 1, 1);
         else if (ch === 'L') { ctx.fillRect(px, py, 3, 1); ctx.fillRect(px, py + 2, 3, 1); }
         else if (ch === 'B') ctx.fillRect(px, py, 3, 3);

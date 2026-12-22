@@ -16,6 +16,7 @@ All the code is in `js/frostmarch.js`.
 - Buildings are mirror-symmetrical and simple.
 - A low viewpoint. Tall woods that hide the view are intended.
 - Broadleaf trees, thatched English hamlets, rounded hills and craggy fells.
+- Rare windswept hawthorn clumps, all bowed by the same west wind, and lone yews.
 
 ## The map
 
