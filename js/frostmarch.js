@@ -177,32 +177,53 @@
     windowAt(p, x - 0.18, 0.5, 0.035, 0.12); p.shape([[x - 0.23, 0], [x - 0.23, 0.14], [x - 0.18, 0.2], [x - 0.13, 0.14], [x - 0.13, 0]], INK);
   }
 
+  const land = (p, top) => { p.shape(top, SNOW); p.stroke(top, INK); };   // the skyline only: no hard edge along the ground
+  // a snowy peak in fine line: skyline, a ridge running down from the summit and a few strokes on the far flank
+  function peak(p, cx, w, h, k) {
+    const at = (x, y) => [cx + x * w, y * h];
+    land(p, [at(-1, 0), at(-0.74, 0.3), at(-0.6, 0.28), at(-0.3, 0.7 + k * 0.1), at(-0.18, 0.66), at(0, 1), at(0.2, 0.72), at(0.31, 0.76 - k * 0.1), at(0.62, 0.36), at(0.74, 0.38), at(1, 0)]);
+    if (p.s * w < 5) return;
+    p.stroke([at(0, 1), at(-0.06, 0.8), at(0.08, 0.62), at(-0.04, 0.44), at(0.1, 0.22 + k * 0.1)], INK);
+    if (p.s * w < 9) return;
+    p.stroke([at(0.2, 0.72), at(0.26, 0.54), at(0.4, 0.4)], INK); p.stroke([at(0.62, 0.36), at(0.6, 0.2), at(0.68, 0.08)], INK);
+    p.stroke([at(-0.3, 0.7 + k * 0.1), at(-0.36, 0.5), at(-0.28, 0.34)], INK);
+    if (p.s * w > 22) { p.stroke([at(0.04, 0.82), at(0.16, 0.58)], INK); p.stroke([at(0.08, 0.62), at(0.24, 0.34), at(0.22, 0.2)], INK); p.stroke([at(-0.6, 0.28), at(-0.62, 0.14)], INK); p.stroke([at(0.74, 0.38), at(0.82, 0.22)], INK); }
+  }
+  // one smooth rolling hill, leaning a little, with a few lines that follow its slope
+  function rise(p, cx, w, h, lean) {
+    const n = 22, y = t => h * Math.pow(Math.sin(Math.PI * t), 1.5), x = t => cx - w + 2 * w * t + Math.sin(Math.PI * t) * lean * w;
+    const top = []; for (let i = 0; i <= n; i++) top.push([x(i / n), y(i / n)]);
+    land(p, top);
+    if (p.s * w < 16) return;
+    const contour = (drop, a, b) => { const c = []; for (let i = 0; i <= 8; i++) { const t = a + (b - a) * i / 8; c.push([x(t), y(t) - h * drop]); } p.stroke(c.filter(q => q[1] > 0.01), INK); };
+    contour(0.17, 0.56, 0.8); contour(0.34, 0.62, 0.84); if (p.s * w > 30) { contour(0.5, 0.66, 0.84); contour(0.14, 0.24, 0.38); }
+  }
+
   const ART = {
-    M(p, v) {                                              // a jagged peak: snow face on the left, shadow on the right
-      const t = 0.95 + v * 0.45, a = (v * 7) % 1 - 0.5;
-      const ridge = [[-1.25, 0], [-0.82, t * 0.36], [-0.62, t * 0.3], [-0.28 + a * 0.2, t * 0.8], [-0.12 + a * 0.2, t * 0.72], [0.06 + a * 0.2, t], [0.32, t * 0.68], [0.46, t * 0.74], [0.8, t * 0.34], [1.3, 0]];
-      p.shape(ridge, SNOW, INK);
-      const top = [0.06 + a * 0.2, t];
-      p.shape([top, [0.32, t * 0.68], [0.46, t * 0.74], [0.8, t * 0.34], [1.3, 0], [0.55, 0], [0.62, t * 0.2], [0.24, t * 0.34], [0.34, t * 0.5], [0.04, t * 0.66], [0.14, t * 0.8]], INK);
-      p.stroke([top, [-0.08, t * 0.62], [-0.3, t * 0.45], [-0.26, t * 0.3], [-0.55, t * 0.08]], INK);
-      if (p.s > 24) { p.stroke([[-0.28 + a * 0.2, t * 0.8], [-0.42, t * 0.52], [-0.62, t * 0.3]], INK); p.stroke([[0.4, t * 0.3], [0.5, t * 0.1]], SNOW); }
+    M(p, v) {                                              // a knot of snowy peaks, one behind another
+      const t = 0.9 + v * 0.4;
+      peak(p, -0.5 + v * 0.2, 0.74, t * 0.72, (v * 5) % 1);
+      peak(p, 0.56 - v * 0.15, 0.76, t * 0.66, (v * 9) % 1);
+      peak(p, 0.02 + (((v * 7) % 1) - 0.5) * 0.3, 0.98, t, (v * 3) % 1);
+      peak(p, -0.82, 0.48, t * 0.34, v); peak(p, 0.8, 0.5, t * 0.3, 1 - v);
     },
     F(p, v) {                                              // a broadleaf wood of oaks, limes and birches, back row first
       const trees = [[-0.66, 0.1, 0.5], [0.04, 0.13, 0.58], [0.7, 0.1, 0.46], [-0.9, 0, 0.4], [-0.34, 0, 0.62], [0.34, 0, 0.52], [0.9, 0, 0.42]];
       trees.forEach(([x, y, h], i) => tree(p, x, y, h * (0.86 + ((v * (i + 3) * 5) % 1) * 0.3), (i + Math.floor(v * 7)) % 3));
     },
-    d(p, v) {                                              // low rolling hills
-      const hump = (cx, w, h) => { const pts = []; for (let i = 0; i <= 10; i++) { const a = Math.PI * i / 10; pts.push([cx - Math.cos(a) * w, Math.sin(a) * h]); } p.shape(pts, SNOW); p.stroke(pts, INK);
-        const side = []; for (let i = 6; i <= 10; i++) side.push(pts[i]); side.push([cx + w * 0.45, 0], [cx + w * 0.6, h * 0.45]); p.shape(side, INK);    // shaded flank
-        for (let i = 0; i < 3; i++) p.stroke([[cx - w * (0.55 - i * 0.2), h * 0.05], [cx - w * (0.45 - i * 0.2), h * 0.3]], INK); p.stroke([[cx - w, 0], [cx + w, 0]], INK); };
-      hump(-0.4 + v * 0.2, 0.62, 0.26 + v * 0.1); hump(0.42, 0.55, 0.19);
+    d(p, v) {                                              // low downs rolling one behind another
+      rise(p, -0.3 + v * 0.3, 0.86, 0.3 + v * 0.08, 0.18);
+      rise(p, 0.52 - v * 0.2, 0.74, 0.22, -0.14);
+      rise(p, -0.45, 0.72, 0.15 + v * 0.05, -0.1);
+      rise(p, 0.3, 0.6, 0.09, 0.12);
     },
-    H(p, v) {                                              // one great rounded hill, sometimes ringed by old ditches
-      const h = 0.52 + v * 0.22, pts = [[-1.2, 0], [-0.95, h * 0.3], [-0.6, h * 0.72], [-0.2, h * 0.97], [0.15, h], [0.55, h * 0.78], [0.9, h * 0.36], [1.2, 0]];
-      p.shape(pts, SNOW, INK);
-      if (p.s > 14) for (let i = 0; i < 5; i++) p.stroke([[0.4 + i * 0.13, h * (0.72 - i * 0.14)], [0.3 + i * 0.13, h * (0.4 - i * 0.08)]], INK);
-      if (v < 0.4) for (const k of [0.62, 0.34]) p.stroke([[-(1.02 - k * 0.62), h * k - 0.02], [-0.25, h * k + 0.04], [0.3, h * k + 0.03], [1.02 - k * 0.62, h * k - 0.03]], INK);
-      else if (v > 0.7) p.shape([[0.05, h], [0.11, h + 0.1], [0.19, h + 0.1], [0.25, h * 0.99]], SNOW, INK);
+    H(p, v) {                                              // high rolling hills, three deep
+      const h = 0.56 + v * 0.2;
+      rise(p, 0.34 - v * 0.5, 0.95, h, 0.14);
+      rise(p, -0.52 + v * 0.2, 0.86, h * 0.68, -0.12);
+      rise(p, 0.55, 0.78, h * 0.48, 0.1);
+      rise(p, -0.1 + v * 0.2, 0.9, h * 0.24, -0.16);
+      if (v < 0.25) p.shape([[0.62 - v * 0.5, h], [0.66 - v * 0.5, h + 0.09], [0.73 - v * 0.5, h + 0.08], [0.78 - v * 0.5, h * 0.99]], SNOW, INK);    // a cairn
     },
     E(p, v) {                                              // enclosed fields: a far hedge, ploughed strips, a stone wall and a gate
       for (let x = -1.0; x <= 1.01; x += 0.2) { const r = 0.06 + hash(Math.round(x * 10), Math.floor(v * 97)) * 0.04; p.shape([[x - 0.12, 0.17], [x - r, 0.17 + r], [x, 0.19 + r], [x + r, 0.17 + r], [x + 0.12, 0.17]], INK, INK); }
@@ -228,7 +249,7 @@
     P(p, v) {                                              // blocks and blades of ice heaved up out of the snow
       for (const [x, w, h, lean] of [[-0.5, 0.3, 0.46, -0.12], [0.08, 0.36, 0.7, 0.1], [0.58, 0.26, 0.36, 0.14]]) {
         const hh = h * (0.8 + ((v * (x + 2) * 7) % 1) * 0.4);
-        p.shape([[x - w, 0], [x - w * 0.7 + lean, hh * 0.66], [x - w * 0.15 + lean, hh * 0.58], [x + w * 0.2 + lean, hh], [x + w * 0.75 + lean * 0.5, hh * 0.5], [x + w, 0]], SNOW, INK);
+        land(p, [[x - w, 0], [x - w * 0.7 + lean, hh * 0.66], [x - w * 0.15 + lean, hh * 0.58], [x + w * 0.2 + lean, hh], [x + w * 0.75 + lean * 0.5, hh * 0.5], [x + w, 0]]);
         p.shape([[x + w * 0.2 + lean, hh], [x + w * 0.75 + lean * 0.5, hh * 0.5], [x + w, 0], [x + w * 0.55, 0], [x + w * 0.3 + lean * 0.5, hh * 0.45]], null, INK);
         if (p.s > 20) for (const k of [0.5, 0.68]) p.stroke([[x + w * k + lean * 0.4, hh * 0.4], [x + w * (k + 0.12), hh * 0.08]], INK);
         p.stroke([[x - w * 0.7 + lean, hh * 0.66], [x - w * 0.25, hh * 0.3], [x - w * 0.4, 0]], INK);
@@ -273,11 +294,13 @@
     ctx.save(); ctx.beginPath(); ctx.rect(0, VIEW_Y, W, VIEW_H); ctx.clip();
     ctx.fillStyle = SKY; ctx.fillRect(0, VIEW_Y, W, HORIZON - VIEW_Y);
     ctx.fillStyle = SNOW; ctx.fillRect(0, HORIZON, W, VIEW_Y + VIEW_H - HORIZON);
-    // snow drifts: short strokes that thin out toward the horizon and shift as you move
-    ctx.fillStyle = INK;
+    // a clean snowfield: just the odd tuft of grass, or a crack or two in the ice realm
     const icy = y < barrierRow(x);
-    for (let i = 0; i < (icy ? 26 : 70); i++) { const d = hash(i, x * 41 + y, dir), yy = HORIZON + 3 + Math.floor(d * d * 92), len = 1 + Math.floor((yy - HORIZON) / 14), xx = Math.floor(hash(i, y * 37 + x, 2) * W);
-      if (icy) line(ctx, [xx, yy], [xx + len * 3, yy + (i % 2 ? len : -len)], INK); else ctx.fillRect(xx, yy, len, 1); }
+    for (let i = 0; i < (icy ? 4 : 7); i++) {
+      const d = 0.15 + hash(i, x * 41 + y, dir) * 0.85, yy = HORIZON + 6 + Math.floor(d * d * 86), xx = 8 + Math.floor(hash(i, y * 37 + x, 2) * (W - 16)), k = 1 + Math.floor((yy - HORIZON) / 22);
+      if (icy) line(ctx, [xx - k * 3, yy], [xx + k * 3, yy + (i % 2 ? k : -k)], INK);
+      else { line(ctx, [xx, yy], [xx, yy - k - 2], INK); line(ctx, [xx - 2, yy], [xx - 2 - k, yy - k], INK); line(ctx, [xx + 2, yy], [xx + 2 + k, yy - k - 1], INK); }
+    }
     const [vx, vy] = DIRS[dir], L = Math.hypot(vx, vy), fx = vx / L, fy = vy / L, list = [];
     for (let dy = -10; dy <= 10; dy++) for (let dx = -10; dx <= 10; dx++) {
       const mx = x + dx, my = y + dy, ch = (mx < 0 || my < 0 || mx >= N || my >= N) ? 'X' : map[my][mx];
