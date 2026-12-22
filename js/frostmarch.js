@@ -116,7 +116,7 @@
     for (const [sx, sy] of SACRED) {
       for (let y = sy - 3; y <= sy + 3; y++) for (let x = sx - 3; x <= sx + 3; x++) if ('MHdFLPWY'.includes(m[y][x]) && Math.hypot(x - sx, y - sy) <= 3.6) m[y][x] = '.';
       set(sx + 3, sy - 2, 'Y'); set(sx - 3, sy - 1, 'W'); set(sx + 2, sy + 3, 'W');
-      for (const [x, y] of [[-3, 2], [-3, 3], [-2, 3]]) if (m[sy + y][sx + x] === '.') m[sy + y][sx + x] = 'L';    // and a still water
+      for (const [x, y] of [[-3, 2], [-3, 3], [-2, 3]]) if ('.MHdFP'.includes(m[sy + y][sx + x])) m[sy + y][sx + x] = 'L';    // and a still water
     }
     for (const [[ax, ay], [bx, by]] of WAYS) along([[ax, ay], [bx, by]], (x, y) => set(x, y, 'A'));
     for (const [ch, x, y] of PLACES) { set(x, y, ch); }          // shift is 0 by now
