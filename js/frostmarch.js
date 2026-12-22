@@ -15,17 +15,17 @@
   const PLACES = [
     // the south
     ['T', 11, 55, 'TOWER OF EMBERS'], ['C', 31, 57, 'CITADEL OF HALLOWMERE'], ['V', 19, 52, 'THE VILLAGE OF ASHFORD'],
-    ['V', 27, 50, 'THE VILLAGE OF OTTERBY'], ['V', 36, 52, 'THE VILLAGE OF MILLBROOK'], ['K', 45, 55, 'THE KEEP OF BRAMBLE'],
-    ['S', 6, 47, 'THE NINE SISTERS'], ['R', 53, 59, 'THE DROWNED CHAPEL'], ['T', 57, 50, 'TOWER OF THE HERON'], ['V', 5, 59, 'THE VILLAGE OF COLDHARBOUR'],
-    ['K', 23, 60, 'THE KEEP OF SALTERS GATE'], ['V', 42, 47, 'THE VILLAGE OF HAZELDINE'],
+    ['V', 27, 50, 'THE VILLAGE OF ELMSTEAD'], ['V', 36, 52, 'THE VILLAGE OF WILLOWFORD'], ['K', 45, 55, 'THE KEEP OF BRAMBLE'],
+    ['S', 6, 47, 'THE NINE SISTERS'], ['R', 53, 59, 'THE DROWNED CHAPEL'], ['T', 57, 50, 'TOWER OF THE HERON'], ['V', 5, 59, 'THE VILLAGE OF HAWTHORN'],
+    ['K', 23, 60, 'THE KEEP OF SLOE GATE'], ['V', 42, 47, 'THE VILLAGE OF HAZELDINE'],
     // the middle lands
-    ['R', 29, 39, 'THE RUINS OF CALDER'], ['T', 55, 35, 'TOWER OF THE OWL'], ['K', 10, 36, 'THE KEEP OF THORNE'],
-    ['C', 46, 33, 'CITADEL OF RAVENSCAR'], ['S', 33, 30, 'THE SLEEPING KING STONES'], ['R', 4, 28, 'THE RUINS OF ELDMOOR'],
-    ['V', 20, 31, 'THE VILLAGE OF FOXHOLLOW'], ['V', 39, 41, 'THE VILLAGE OF PENNYWELL'], ['K', 60, 28, 'THE KEEP OF EASTWATCH'],
-    ['S', 52, 43, 'THE LONG MEG STONES'], ['C', 16, 43, 'CITADEL OF KINGSMERE'],
+    ['R', 29, 39, 'THE RUINS OF ROWANGARTH'], ['T', 55, 35, 'TOWER OF THE OWL'], ['K', 10, 36, 'THE KEEP OF THORNE'],
+    ['C', 46, 33, 'CITADEL OF RAVENSCAR'], ['S', 33, 30, 'THE SLEEPING KING STONES'], ['R', 4, 28, 'THE RUINS OF ELDERMOOR'],
+    ['V', 20, 31, 'THE VILLAGE OF FOXGLOVE'], ['V', 39, 41, 'THE VILLAGE OF BIRCHWELL'], ['K', 60, 28, 'THE KEEP OF LINDEN'],
+    ['S', 52, 43, 'THE HEATHER STONES'], ['C', 16, 43, 'CITADEL OF OAKENGARTH'],
     // the high country
-    ['V', 27, 22, 'THE VILLAGE OF LAST HEARTH'], ['K', 15, 24, 'THE KEEP OF GRIMWALD'], ['T', 43, 25, 'TOWER OF THE RAVEN'],
-    ['R', 9, 14, 'THE LOST ABBEY'], ['K', 33, 17, 'THE KEEP OF THE NARROWS'], ['S', 57, 16, 'THE FROST CIRCLE'], ['T', 51, 20, 'TOWER OF STARS'],
+    ['V', 27, 22, 'THE VILLAGE OF LAST HEARTH'], ['K', 15, 24, 'THE KEEP OF WYCHELM'], ['T', 43, 25, 'TOWER OF THE RAVEN'],
+    ['R', 9, 14, 'THE ABBEY OF YEWS'], ['K', 33, 17, 'THE KEEP OF THE NARROWS'], ['S', 57, 16, 'THE FROST CIRCLE'], ['T', 51, 20, 'TOWER OF STARS'],
     // beyond the barrier
     ['C', 33, 2, 'CITADEL OF THE PALE QUEEN'], ['T', 6, 4, 'THE WHITE TOWER'], ['R', 19, 5, 'THE FROZEN CITY'], ['S', 47, 4, 'THE CROWN OF ICE STONES'], ['K', 59, 6, 'THE KEEP OF RIME']
   ];
@@ -33,10 +33,10 @@
   const barrierRow = x => 10 + Math.round(Math.sin(x / 5.5) * 1.6 + Math.sin(x / 2.3) * 0.7);
   // names for stretches of country: [name, centre x, centre y, half width, half height]; the first that fits wins
   const REGIONS = [
-    ['THE GREYSPINE', 13, 19, 14, 5], ['THE HOARFELLS', 49, 19, 15, 6], ['THE VALE OF SORROW', 32, 18, 5, 6], ['THE CRAGS OF UTHER', 4, 41, 5, 9],
-    ['THE GREYWOOD', 12, 30, 11, 6], ['THE PLAIN OF HOLLIN', 33, 33, 11, 7], ['THE WOLDS', 53, 39, 11, 8], ['THE VALE OF ALDER', 20, 40, 9, 5],
-    ['THE SHIRE OF ASH', 30, 49, 15, 6], ['THE TUMPS', 46, 44, 9, 5], ['THE EMBERWOOD', 11, 55, 9, 6], ['THE MERELANDS', 52, 57, 12, 6],
-    ['THE SOUTH DOWNS', 22, 60, 12, 4], ['THE SUNBACK HILLS', 58, 47, 6, 5]
+    ['THE ROWAN FELLS', 13, 19, 14, 5], ['THE BLACKTHORN FELLS', 49, 19, 15, 6], ['THE VALE OF YEW', 32, 18, 5, 6], ['THE JUNIPER CRAGS', 4, 41, 5, 9],
+    ['THE OAKWOOD', 12, 30, 11, 6], ['THE PLAIN OF HOLLIN', 33, 33, 11, 7], ['THE BRACKEN WOLDS', 53, 39, 11, 8], ['THE VALE OF ALDER', 20, 40, 9, 5],
+    ['THE SHIRE OF ASH', 30, 49, 15, 6], ['THE GORSE TUMPS', 46, 44, 9, 5], ['THE BEECHWOOD', 11, 55, 9, 6], ['THE WILLOW MERES', 52, 57, 12, 6],
+    ['THE HEATHER DOWNS', 22, 60, 12, 4], ['THE BROOM HILLS', 58, 47, 6, 5]
   ];
   const region = (x, y) => y < barrierRow(x) ? 'THE ICE REALM' : (REGIONS.find(([, cx, cy, w, h]) => Math.abs(x - cx) <= w && Math.abs(y - cy) <= h) || ['THE OPEN MARCH'])[0];
   const KIND = { '.': 'THE PLAINS', M: 'THE MOUNTAINS', H: 'A HIGH HILL', F: 'THE FOREST', d: 'THE DOWNS', L: 'THE FROZEN MERE', X: 'THE WASTES', B: 'THE ICE BARRIER', P: 'THE ICE PINNACLES' };
@@ -50,29 +50,31 @@
       if (Math.hypot((x - cx) / rx, (y - cy) / ry) <= 0.85 + hash(x, y, 7) * 0.35 && hash(x, y, 11) < density) set(x, y, ch); };
     const along = (pts, fn) => { for (let i = 1; i < pts.length; i++) { const [ax, ay] = pts[i - 1], [bx, by] = pts[i], n = Math.max(Math.abs(bx - ax), Math.abs(by - ay));
       for (let s = 0; s <= n; s++) fn(Math.round(ax + (bx - ax) * s / n), Math.round(ay + (by - ay) * s / n)); } };
-    const range = (pts, thick = 2) => along(pts, (x, y) => { for (let k = 0; k < thick; k++) if (k === 0 || hash(x, y, 3 + k) < 0.75) set(x, y + k, 'M');
-      if (hash(x, y, 13) < 0.3) set(x, y - 1, 'M'); if (hash(x, y, 17) < 0.35) set(x + (hash(x, y, 19) < 0.5 ? -1 : 1), y + thick, 'H'); });
-    const valley = pts => along(pts, (x, y) => { set(x, y, '.'); set(x + 1, y, '.'); });
+    const range = (pts, thick = 2) => along(pts, (x, y) => { for (let k = 0; k < thick; k++) set(x, y + k, 'M'); });
+    const chain = pts => along(pts, (x, y) => { set(x, y, 'H'); set(x + 1, y, 'H'); });             // a ridge of high hills
+    const road = (pts, wide = 3) => along(pts, (x, y) => { for (let dy = -1; dy <= 1; dy++) for (let dx = 0; dx < wide; dx++) set(x + dx - 1, y + dy, '.'); });
 
-    for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) if (hash(x, y, 1) < 0.035) set(x, y, hash(x, y, 2) < 0.6 ? 'd' : 'F');
-    // forests
-    patch(12, 30, 10, 5, 'F', 0.92); patch(11, 55, 7, 5, 'F', 0.9); patch(52, 26, 5, 3, 'F'); patch(40, 58, 5, 3, 'F'); patch(58, 56, 4, 4, 'F'); patch(24, 26, 4, 2, 'F'); patch(36, 37, 3, 2, 'F');
-    // open plain stays open
-    patch(33, 33, 9, 5, '.');
-    // hills and downs
-    patch(53, 39, 9, 7, 'd', 0.55); patch(46, 45, 7, 4, 'H', 0.45); patch(22, 60, 10, 2, 'd', 0.6); patch(58, 47, 4, 4, 'H', 0.6); patch(20, 40, 8, 4, '.'); patch(17, 37, 7, 1, 'H', 0.7); patch(23, 45, 6, 1, 'H', 0.6);
+    // woods: a few big solid ones
+    patch(12, 30, 9, 4, 'F'); patch(9, 56, 6, 4, 'F'); patch(52, 30, 5, 2, 'F'); patch(40, 59, 4, 2, 'F'); patch(57, 55, 3, 3, 'F'); patch(36, 37, 2, 2, 'F'); patch(23, 26, 3, 1, 'F');
+    // hill country, in clumps with open ground between
+    patch(55, 39, 6, 4, 'd', 0.6); patch(58, 47, 3, 3, 'H', 0.7); patch(21, 61, 7, 1, 'd', 0.7); patch(6, 37, 2, 3, 'H', 0.6);
+    chain([[25, 35], [27, 40], [25, 44]]); chain([[13, 46], [20, 47]]); chain([[34, 45], [39, 44]]); chain([[14, 36], [19, 35]]);
+    // tangled corners, where it is easy to lose your way
+    patch(47, 45, 4, 3, 'H', 0.5); patch(47, 45, 4, 3, 'd', 0.3); patch(4, 45, 3, 3, 'M', 0.4); patch(42, 52, 3, 2, 'F', 0.45);
+    // the great ranges: long and narrow, with broad corridors running between them
+    range([[1, 22], [7, 19], [13, 21], [19, 18], [27, 19]]); range([[2, 13], [8, 12], [14, 14], [20, 13], [26, 14]], 1);
+    range([[37, 19], [42, 16], [48, 18], [55, 14], [62, 17]]); range([[39, 25], [46, 24], [53, 26], [62, 23]], 1);
+    range([[27, 21], [28, 27]], 1); range([[37, 20], [38, 27]], 1); range([[36, 13], [41, 12]], 1);
+    range([[2, 33], [5, 39], [2, 49]], 1); range([[41, 29], [42, 35], [47, 39], [55, 35], [62, 34]], 1); range([[62, 44], [56, 51]], 1); range([[33, 62], [40, 62]], 1);
+    // passes and roads kept clear
+    road([[11, 24], [11, 18], [10, 12]], 2); road([[22, 24], [22, 17], [21, 12]], 2); road([[50, 28], [50, 21], [51, 17], [53, 12]], 2); road([[47, 41], [49, 36]], 2);
+    road([[31, 55], [31, 47], [33, 39], [33, 29], [32, 20], [31, 12]]);
     // meres
-    patch(51, 57, 4, 2, 'L', 0.75); patch(46, 60, 3, 1, 'L'); patch(59, 61, 3, 1, 'L'); patch(30, 55, 2, 1, 'L'); patch(8, 44, 2, 1, 'L'); patch(38, 27, 2, 1, 'L'); patch(21, 14, 2, 1, 'L');
-    // the great ranges, and the valleys that cut through them
-    range([[1, 21], [7, 18], [13, 21], [19, 17], [26, 19]], 3); range([[2, 15], [9, 17], [14, 14]]); range([[16, 23], [23, 24]]);
-    range([[37, 20], [42, 16], [48, 18], [55, 14], [62, 17]], 3); range([[40, 23], [47, 23], [54, 24], [62, 22]]); range([[36, 13], [41, 12]]);
-    range([[26, 14], [28, 20], [27, 24]]); range([[37, 25], [36, 19], [38, 14]]);
-    range([[2, 33], [5, 40], [3, 49]]); range([[50, 29], [57, 31], [62, 33]]); range([[62, 45], [56, 52]]); range([[14, 47], [20, 47]], 1); range([[33, 62], [40, 62]], 1);
-    valley([[11, 25], [11, 20], [10, 15], [10, 12]]); valley([[22, 25], [22, 19], [21, 16]]); valley([[32, 27], [32, 20], [33, 17], [31, 12]]); valley([[48, 27], [49, 21], [51, 18], [54, 12]]);
-    // the ice realm, with tongues of ice creeping south
-    for (let x = 1; x < N - 1; x++) for (let y = 1; y < barrierRow(x); y++) { m[y][x] = hash(x, y, 23) < 0.09 ? 'P' : '.'; }
+    patch(51, 57, 5, 2, 'L', 0.9); patch(46, 60, 3, 1, 'L'); patch(59, 61, 3, 1, 'L'); patch(27, 55, 2, 1, 'L'); patch(8, 44, 2, 1, 'L'); patch(35, 26, 2, 1, 'L'); patch(20, 16, 2, 1, 'L'); patch(54, 21, 3, 1, 'L');
+    // the ice realm, with a few tongues of ice creeping south
+    for (let x = 1; x < N - 1; x++) for (let y = 1; y < barrierRow(x); y++) { m[y][x] = hash(x, y, 23) < 0.035 ? 'P' : '.'; }
     range([[12, 2], [16, 7]], 1); range([[25, 3], [27, 7]], 1); range([[40, 2], [39, 8]], 1); range([[52, 2], [56, 4]], 1); patch(12, 6, 3, 2, 'L'); patch(43, 7, 2, 1, 'L');
-    patch(2, 24, 2, 2, 'P', 0.7); patch(17, 12, 2, 2, 'P', 0.7); patch(45, 29, 2, 1, 'P', 0.8); patch(61, 40, 1, 3, 'P', 0.8); patch(1, 56, 1, 2, 'P'); patch(34, 23, 1, 1, 'P');
+    patch(2, 24, 2, 2, 'P', 0.7); patch(17, 11, 1, 1, 'P', 0.8); patch(45, 29, 1, 1, 'P'); patch(61, 40, 1, 3, 'P', 0.8); patch(1, 56, 1, 2, 'P');
     // the barrier: two leagues thick, so nothing slips through cornerwise
     for (let x = 1; x < N - 1; x++) { const b = barrierRow(x); set(x, b, 'B'); set(x, b + 1, 'B'); }
     for (const [bx] of BREACHES) { let x = bx; for (let y = barrierRow(bx) - 2; y <= barrierRow(bx) + 3; y++) { set(x, y, '.'); set(x + 1, y, '.'); } 
