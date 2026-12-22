@@ -10,7 +10,7 @@
   const DNAME = ['NORTH', 'NORTHEAST', 'EAST', 'SOUTHEAST', 'SOUTH', 'SOUTHWEST', 'WEST', 'NORTHWEST'];
 
   // ---------- the land ----------
-  // . plains  M mountains  H great hill  d downs  E enclosed fields  F forest  L mere  X wastes (the edge of the world)
+  // . plains  M mountains  H great hill  d downs  F forest  L mere  X wastes (the edge of the world)
   // B the ice barrier  P ice pinnacles  T tower  C citadel  K keep  V village  S standing stones  R ruin
   const PLACES = [
     // the south
@@ -39,7 +39,7 @@
     ['THE SOUTH DOWNS', 22, 60, 12, 4], ['THE SUNBACK HILLS', 58, 47, 6, 5]
   ];
   const region = (x, y) => y < barrierRow(x) ? 'THE ICE REALM' : (REGIONS.find(([, cx, cy, w, h]) => Math.abs(x - cx) <= w && Math.abs(y - cy) <= h) || ['THE OPEN MARCH'])[0];
-  const KIND = { '.': 'THE PLAINS', M: 'THE MOUNTAINS', H: 'A HIGH HILL', F: 'THE FOREST', d: 'THE DOWNS', E: 'THE FIELDS', L: 'THE FROZEN MERE', X: 'THE WASTES', B: 'THE ICE BARRIER', P: 'THE ICE PINNACLES' };
+  const KIND = { '.': 'THE PLAINS', M: 'THE MOUNTAINS', H: 'A HIGH HILL', F: 'THE FOREST', d: 'THE DOWNS', L: 'THE FROZEN MERE', X: 'THE WASTES', B: 'THE ICE BARRIER', P: 'THE ICE PINNACLES' };
   const BLOCKED = 'XB';
   const hash = (x, y, k = 0) => { let h = (x * 374761393 + y * 668265263 + k * 1442695041) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 
@@ -59,8 +59,6 @@
     patch(12, 30, 10, 5, 'F', 0.92); patch(11, 55, 7, 5, 'F', 0.9); patch(52, 26, 5, 3, 'F'); patch(40, 58, 5, 3, 'F'); patch(58, 56, 4, 4, 'F'); patch(24, 26, 4, 2, 'F'); patch(36, 37, 3, 2, 'F');
     // open plain stays open
     patch(33, 33, 9, 5, '.');
-    // enclosed farmland
-    patch(29, 49, 12, 5, 'E', 0.72); patch(40, 43, 5, 3, 'E', 0.7); patch(20, 32, 3, 2, 'E', 0.8); patch(27, 22, 3, 2, 'E', 0.6); patch(6, 59, 3, 2, 'E', 0.7);
     // hills and downs
     patch(53, 39, 9, 7, 'd', 0.55); patch(46, 45, 7, 4, 'H', 0.45); patch(22, 60, 10, 2, 'd', 0.6); patch(58, 47, 4, 4, 'H', 0.6); patch(20, 40, 8, 4, '.'); patch(17, 37, 7, 1, 'H', 0.7); patch(23, 45, 6, 1, 'H', 0.6);
     // meres
@@ -229,16 +227,6 @@
       rise(p, -0.1 + v * 0.2, 0.9, h * 0.24, -0.16);
       if (v < 0.25) p.shape([[0.62 - v * 0.5, h], [0.66 - v * 0.5, h + 0.09], [0.73 - v * 0.5, h + 0.08], [0.78 - v * 0.5, h * 0.99]], SNOW, INK);    // a cairn
     },
-    E(p, v) {                                              // enclosed fields: a far hedge, ploughed strips, a stone wall and a gate
-      for (let x = -1.0; x <= 1.01; x += 0.2) { const r = 0.06 + hash(Math.round(x * 10), Math.floor(v * 97)) * 0.04; p.shape([[x - 0.12, 0.17], [x - r, 0.17 + r], [x, 0.19 + r], [x + r, 0.17 + r], [x + 0.12, 0.17]], INK, INK); }
-      for (let k = -2; k <= 2; k++) p.stroke([[k * 0.34, 0.16], [k * 0.44, 0.07]], INK);
-      p.stroke([[-1.05, 0.17], [-1.15, 0]], INK); p.stroke([[1.05, 0.17], [1.15, 0]], INK);
-      const gx = v < 0.5 ? -0.45 : 0.4;
-      for (const [a, b] of [[-1.15, gx - 0.17], [gx + 0.17, 1.15]]) { p.box(a, 0, b, 0.075, SNOW, INK); if (p.s > 28) for (let x = a + 0.08; x < b - 0.03; x += 0.12) p.stroke([[x, 0], [x + 0.025, 0.075]], INK); }
-      for (const y of [0.02, 0.055, 0.09]) p.stroke([[gx - 0.17, y], [gx + 0.17, y]], INK);
-      for (const x of [-0.17, 0, 0.17]) p.stroke([[gx + x, 0], [gx + x, 0.11]], INK);
-      if (v > 0.72) tree(p, -gx, 0.15, 0.42, 1);
-    },
     B(p, v) {                                              // the ice barrier: a towering cliff of ice, neighbouring stretches running together
       const h = 1.0 + v * 0.3;
       const top = [[-1.25, h * 0.88], [-1.0, h * 1.06], [-0.86, h * 0.86], [-0.6, h * 0.93], [-0.42, h * 1.16], [-0.3, h * 0.92], [-0.02, h * 0.98], [0.16, h * 0.82], [0.4, h * 1.1], [0.6, h * 0.9], [0.86, h * 1.02], [1.25, h * 0.9]];
@@ -263,7 +251,7 @@
       land(p, [[-0.56, 0], [-0.36, 0.07], [-0.18, 0.12], [0.18, 0.12], [0.36, 0.07], [0.56, 0]]);
       p.shape([[-0.17, 0.12], [-0.13, 0.98], [0.13, 0.98], [0.17, 0.12]], SNOW, INK); shade(p, 0.06, 0.11, 0.16, 0.94);
       p.box(-0.2, 0.98, 0.2, 1.08, SNOW, INK); crenels(p, -0.2, 0.2, 1.08, 4, 0.07);
-      p.shape([[-0.15, 1.15], [0, 1.46], [0.15, 1.15]], SNOW, INK); p.stroke([[0, 1.46], [0, 1.58]], SNOW); p.stroke([[0, 1.46], [0, 1.58]], INK);
+      p.shape([[-0.15, 1.15], [0, 1.46], [0.15, 1.15]], SNOW, INK); p.box(-1.5 / p.s, 1.45, 0, 1.6, SNOW);
       slit(p, 0, 0.74, 0.14); slit(p, 0, 0.48, 0.12);
       door(p, 0, 0.075, 0.25, 0.12);
     },
@@ -291,12 +279,14 @@
       const stone = (x, w, h, lean) => { p.shape([[x - w, 0], [x - w + lean, h], [x + w * 0.6 + lean, h + 0.04], [x + w, 0]], SNOW, INK); p.shape([[x + w * 0.1 + lean, h], [x + w * 0.6 + lean, h + 0.04], [x + w, 0], [x + w * 0.2, 0]], INK); };
       stone(-0.8, 0.12, 0.4, 0.04); stone(-0.34, 0.13, 0.62, 0); stone(0.14, 0.13, 0.64, 0); p.box(-0.52, 0.63, 0.34, 0.76, SNOW, INK); stone(0.62, 0.12, 0.48, -0.03); stone(0.95, 0.08, 0.26, 0.05);
     },
-    R(p) {
-      p.shape([[-0.8, 0], [-0.8, 0.62], [-0.68, 0.55], [-0.6, 0.72], [-0.48, 0.5], [-0.48, 0]], SNOW, INK);
-      p.shape([[-0.48, 0.36], [-0.2, 0.52], [0.08, 0.44], [0.02, 0.34], [-0.2, 0.4], [-0.48, 0.22]], SNOW, INK);
-      p.shape([[0.3, 0], [0.3, 0.38], [0.4, 0.46], [0.46, 0.3], [0.58, 0.34], [0.58, 0]], SNOW, INK);
-      stones(p, -0.8, -0.48, 0.5); stones(p, 0.3, 0.58, 0.32); p.box(-0.74, 0.04, -0.66, 0.14, SNOW, INK); p.shape([[-0.38, 0], [-0.26, 0.11], [-0.12, 0.07], [-0.04, 0]], INK); p.shape([[0.56, 0], [0.64, 0.09], [0.74, 0]], INK);
-      p.box(-0.62, 0.2, -0.56, 0.34, INK); p.box(0.4, 0.12, 0.47, 0.24, INK); p.box(-0.1, 0, 0.12, 0.09, SNOW, INK); p.box(0.72, 0, 0.9, 0.07, SNOW, INK);
+    R(p) {                                                 // a ruined abbey: a broken gable with its great window, a pier at each side
+      const half = [[-0.36, 0], [-0.36, 0.6], [-0.28, 0.55], [-0.2, 0.74], [-0.11, 0.69], [0, 0.88]], both = pts => pts.concat(pts.slice(0, -1).reverse().map(([x, y]) => [-x, y]));
+      p.shape(both(half), SNOW, INK);
+      p.shape(both([[-0.14, 0.14], [-0.14, 0.42], [-0.09, 0.54], [0, 0.63]]), INK);
+      p.box(-1.5 / p.s, 0.14, 0, 0.6, SNOW); if (p.s > 24) p.box(-0.14, 0.36, 0, 0.36 + 1.5 / p.s, SNOW);
+      for (const x of [-0.66, 0.66]) { p.shape([[x - 0.09, 0], [x - 0.09, 0.46], [x - 0.03, 0.42], [x + 0.02, 0.54], [x + 0.09, 0.47], [x + 0.09, 0]], SNOW, INK); slit(p, x, 0.18, 0.15); }
+      p.stroke([[-0.57, 0.3], [-0.52, 0.42], [-0.43, 0.48]], INK); p.stroke([[0.57, 0.3], [0.52, 0.42], [0.43, 0.48]], INK);
+      p.box(-0.55, 0, -0.45, 0.07, SNOW, INK); p.box(0.45, 0, 0.55, 0.07, SNOW, INK);
     },
     L(p) {                                                 // a frozen mere lies flat on the ground
       const pts = []; for (let i = 0; i < 18; i++) { const a = Math.PI * 2 * i / 18; pts.push([Math.cos(a) * (0.95 + (i % 3) * 0.07), Math.sin(a) * 0.11]); }
@@ -312,6 +302,13 @@
     }
   };
 
+  const MID = 160, half = document.createElement('canvas'); half.width = MID * 2; half.height = H;
+  function mirrored(ctx, art, v, cx, base, size) {
+    const b = half.getContext('2d'); b.clearRect(0, 0, MID * 2, H);
+    art(pen(b, MID, base, size, 1), v);
+    ctx.drawImage(half, 0, 0, MID, H, cx - MID, 0, MID, H);
+    ctx.save(); ctx.translate(cx + MID, 0); ctx.scale(-1, 1); ctx.drawImage(half, 0, 0, MID, H, 0, 0, MID, H); ctx.restore();
+  }
   function drawView(ctx, map, x, y, dir) {
     ctx.save(); ctx.beginPath(); ctx.rect(0, VIEW_Y, W, VIEW_H); ctx.clip();
     ctx.fillStyle = SKY; ctx.fillRect(0, VIEW_Y, W, HORIZON - VIEW_Y);
@@ -332,7 +329,9 @@
     list.sort((a, b) => b.f - a.f || Math.abs(b.s) - Math.abs(a.s));
     for (const o of list) {
       const v = hash(o.mx, o.my, 5);
-      ART[o.ch](pen(ctx, W / 2 + o.s / o.f * FOCAL, HORIZON + EYE / o.f, UNIT / o.f, !'TCK'.includes(o.ch) && hash(o.mx, o.my, 9) < 0.5 ? -1 : 1), v);
+      const cx = W / 2 + o.s / o.f * FOCAL, base = HORIZON + EYE / o.f, size = UNIT / o.f;
+      if ('TCKR'.includes(o.ch)) mirrored(ctx, ART[o.ch], v, Math.round(cx), base, size);
+      else ART[o.ch](pen(ctx, cx, base, size, hash(o.mx, o.my, 9) < 0.5 ? -1 : 1), v);
     }
     ctx.restore();
   }
@@ -376,7 +375,6 @@
         else if (ch === 'H') { ctx.fillRect(px + 1, py + 1, 1, 1); ctx.fillRect(px, py + 2, 1, 1); ctx.fillRect(px + 2, py + 2, 1, 1); }
         else if (ch === 'F') { ctx.fillRect(px, py, 2, 2); ctx.fillRect(px + 2, py + 2, 1, 1); }
         else if (ch === 'd') ctx.fillRect(px + 1, py + 1, 1, 1);
-        else if (ch === 'E') { ctx.fillRect(px, py + 2, 3, 1); ctx.fillRect(px, py, 1, 2); }
         else if (ch === 'L') { ctx.fillRect(px, py, 3, 1); ctx.fillRect(px, py + 2, 3, 1); }
         else if (ch === 'B') ctx.fillRect(px, py, 3, 3);
         else if (ch === 'P') ctx.fillRect(px + 1, py, 1, 3);
