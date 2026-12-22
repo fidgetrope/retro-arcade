@@ -76,6 +76,38 @@
     if (p.s > 30) { p.box(x - w * 0.3, h * 0.6, x, h * 0.75, INK); p.box(x - w * 0.3, h * 0.3, x, h * 0.45, INK); }
   };
 
+  // one broadleaf tree: a lumpy crown on a forked trunk. shape 0 = spreading oak, 1 = round lime, 2 = tall birch
+  function tree(p, x, y, h, shape) {
+    const rx = h * [0.46, 0.36, 0.25][shape], ry = h * [0.33, 0.36, 0.41][shape], cy = y + h - ry, t = h * 0.055;
+    p.shape([[x - t, y], [x - t * 0.6, cy], [x + t * 0.6, cy], [x + t, y]], INK, SNOW);
+    const crown = [], n = 40;
+    for (let i = 0; i < n; i++) { const a = Math.PI * 2 * i / n, k = 0.86 + 0.2 * Math.abs(Math.sin(a * 3.5 + shape)); crown.push([x + Math.cos(a) * rx * k, cy + Math.sin(a) * ry * k]); }
+    p.shape(crown, INK, SNOW);
+    if (p.s * h < 14) return;
+    const dab = (dx, dy, w) => p.stroke([[x + (dx - w) * rx, cy + dy * ry], [x + (dx - w / 2) * rx, cy + (dy + 0.1) * ry], [x + (dx + w / 2) * rx, cy + (dy + 0.1) * ry], [x + (dx + w) * rx, cy + dy * ry]], SNOW);
+    dab(-0.4, 0.3, 0.2); dab(0.18, 0.52, 0.18); dab(0.42, 0.0, 0.18);
+    if (p.s * h > 30) { dab(-0.55, -0.22, 0.16); dab(0, -0.05, 0.16); p.stroke([[x, y], [x, cy - ry * 0.35], [x - rx * 0.35, cy - ry * 0.05]], SNOW); p.stroke([[x, cy - ry * 0.55], [x + rx * 0.3, cy - ry * 0.25]], SNOW); }
+  }
+  const windowAt = (p, x, y, w, h) => { p.box(x - w, y, x + w, y + h, INK); if (p.s > 50) { p.stroke([[x, y], [x, y + h]], SNOW); p.stroke([[x - w, y + h / 2], [x + w, y + h / 2]], SNOW); } };
+  function cottage(p, x, w, wall, roof, beams) {           // low walls, deep thatch, chimney and a little door
+    p.box(x + w * 0.45, wall, x + w * 0.68, wall + roof * 1.3, SNOW, INK);
+    if (p.s > 36) p.stroke([[x + w * 0.56, wall + roof * 1.36], [x + w * 0.66, wall + roof * 1.6], [x + w * 0.5, wall + roof * 1.85], [x + w * 0.64, wall + roof * 2.1]], SNOW);
+    p.box(x - w, 0, x + w, wall, SNOW, INK);
+    p.shape([[x - w * 1.18, wall * 0.86], [x - w * 1.05, wall * 1.12], [x - w * 0.66, wall + roof * 0.9], [x - w * 0.45, wall + roof], [x + w * 0.45, wall + roof], [x + w * 0.66, wall + roof * 0.9], [x + w * 1.05, wall * 1.12], [x + w * 1.18, wall * 0.86]], SNOW, INK);
+    if (p.s > 30) for (let k = -4; k <= 4; k++) p.stroke([[x + k * w * 0.2, wall * 1.08], [x + k * w * 0.14, wall + roof * 0.55]], INK);    // thatch
+    p.stroke([[x - w * 0.45, wall + roof * 0.86], [x + w * 0.45, wall + roof * 0.86]], INK);
+    p.box(x - w * 0.11, 0, x + w * 0.11, wall * 0.72, INK); windowAt(p, x - w * 0.56, wall * 0.3, w * 0.17, wall * 0.38); windowAt(p, x + w * 0.56, wall * 0.3, w * 0.17, wall * 0.38);
+    if (beams && p.s > 36) for (const bx of [-0.86, -0.3, 0.3, 0.86]) p.stroke([[x + w * bx, 0], [x + w * bx, wall * 0.86]], INK);
+  }
+  function church(p, x) {                                  // square tower, short spire and a steep-roofed nave
+    p.box(x, 0, x + 0.56, 0.32, SNOW, INK); p.shape([[x - 0.02, 0.32], [x + 0.06, 0.56], [x + 0.52, 0.56], [x + 0.62, 0.32]], SNOW, INK);
+    if (p.s > 30) for (let k = 1; k < 4; k++) p.stroke([[x + 0.03, 0.32 + k * 0.06], [x + 0.57 - k * 0.02, 0.32 + k * 0.06]], INK);
+    for (const wx of [0.12, 0.28, 0.44]) p.shape([[x + wx - 0.035, 0.08], [x + wx - 0.035, 0.19], [x + wx, 0.24], [x + wx + 0.035, 0.19], [x + wx + 0.035, 0.08]], INK);
+    p.box(x - 0.28, 0, x, 0.74, SNOW, INK); p.box(x - 0.09, 0, x, 0.74, INK); crenels(p, x - 0.3, x + 0.02, 0.74, 3, 0.07);
+    p.shape([[x - 0.23, 0.74], [x - 0.14, 1.12], [x - 0.05, 0.74]], SNOW, INK); p.stroke([[x - 0.14, 1.12], [x - 0.14, 1.24]], SNOW); p.stroke([[x - 0.18, 1.2], [x - 0.1, 1.2]], SNOW);
+    windowAt(p, x - 0.18, 0.5, 0.035, 0.12); p.shape([[x - 0.23, 0], [x - 0.23, 0.14], [x - 0.18, 0.2], [x - 0.13, 0.14], [x - 0.13, 0]], INK);
+  }
+
   const ART = {
     M(p, v) {                                              // a jagged peak: snow face on the left, shadow on the right
       const t = 0.95 + v * 0.45, a = (v * 7) % 1 - 0.5;
@@ -86,15 +118,9 @@
       p.stroke([top, [-0.08, t * 0.62], [-0.3, t * 0.45], [-0.26, t * 0.3], [-0.55, t * 0.08]], INK);
       if (p.s > 24) { p.stroke([[-0.28 + a * 0.2, t * 0.8], [-0.42, t * 0.52], [-0.62, t * 0.3]], INK); p.stroke([[0.4, t * 0.3], [0.5, t * 0.1]], SNOW); }
     },
-    F(p, v) {                                              // a stand of firs, back row first
-      const trees = [[-0.62, 0.1, 0.46], [0.05, 0.12, 0.56], [0.66, 0.1, 0.44], [-0.88, 0, 0.38], [-0.34, 0, 0.6], [0.36, 0, 0.5], [0.9, 0, 0.36]];
-      trees.forEach(([x, y, h], i) => {
-        const hh = h * (0.85 + ((v * (i + 3) * 5) % 1) * 0.35), w = hh * 0.34;
-        const tree = [[x, y + hh], [x + w * 0.55, y + hh * 0.66], [x + w * 0.28, y + hh * 0.66], [x + w * 0.8, y + hh * 0.38], [x + w * 0.45, y + hh * 0.38], [x + w, y + hh * 0.1],
-          [x + w * 0.14, y + hh * 0.1], [x + w * 0.14, y], [x - w * 0.14, y], [x - w * 0.14, y + hh * 0.1], [x - w, y + hh * 0.1], [x - w * 0.45, y + hh * 0.38], [x - w * 0.8, y + hh * 0.38], [x - w * 0.28, y + hh * 0.66], [x - w * 0.55, y + hh * 0.66]];
-        p.shape(tree, INK, SNOW);
-        if (p.s > 30) { p.stroke([[x - w * 0.45, y + hh * 0.42], [x, y + hh * 0.52]], SNOW); p.stroke([[x - w * 0.6, y + hh * 0.16], [x - w * 0.1, y + hh * 0.26]], SNOW); }
-      });
+    F(p, v) {                                              // a broadleaf wood of oaks, limes and birches, back row first
+      const trees = [[-0.66, 0.1, 0.5], [0.04, 0.13, 0.58], [0.7, 0.1, 0.46], [-0.9, 0, 0.4], [-0.34, 0, 0.62], [0.34, 0, 0.52], [0.9, 0, 0.42]];
+      trees.forEach(([x, y, h], i) => tree(p, x, y, h * (0.86 + ((v * (i + 3) * 5) % 1) * 0.3), (i + Math.floor(v * 7)) % 3));
     },
     d(p, v) {                                              // low rolling hills
       const hump = (cx, w, h) => { const pts = []; for (let i = 0; i <= 10; i++) { const a = Math.PI * i / 10; pts.push([cx - Math.cos(a) * w, Math.sin(a) * h]); } p.shape(pts, SNOW); p.stroke(pts, INK);
@@ -109,10 +135,13 @@
       p.shape([[-0.16, 0], [-0.16, 0.18], [0, 0.29], [0.16, 0.18], [0.16, 0]], INK, INK);
     },
     K(p) { p.box(-0.42, 0, 0.42, 0.52, SNOW, INK); stones(p, -0.42, 0.16, 0.52); p.box(0.16, 0, 0.42, 0.52, INK); crenels(p, -0.48, 0.48, 0.52, 5, 0.1); p.box(-0.22, 0, -0.04, 0.2, INK); p.box(-0.28, 0.32, -0.2, 0.42, INK); p.box(0, 0.32, 0.08, 0.42, INK); },
-    V(p) {
-      const hut = (x, w, h) => { p.box(x - w, 0, x + w, h, SNOW, INK); p.shape([[x - w * 1.3, h], [x - w * 0.2, h * 2.1], [x + w * 1.3, h]], SNOW, INK); p.shape([[x - w * 0.2, h * 2.1], [x + w * 1.3, h], [x + w * 0.1, h]], INK); p.box(x - w * 0.5, 0, x - w * 0.12, h * 0.7, INK); };
-      hut(-0.55, 0.22, 0.2); hut(0.5, 0.24, 0.18); hut(0, 0.28, 0.25);
-      p.stroke([[0.1, 0.5], [0.16, 0.62], [0.08, 0.7], [0.18, 0.82]], SNOW);
+    V(p) {                                                 // an English hamlet: church, thatched cottages, a tree and a dry-stone wall
+      tree(p, 0.98, 0.08, 0.66, 0); tree(p, -1.06, 0.1, 0.56, 1);
+      church(p, 0.02);
+      cottage(p, -0.68, 0.3, 0.2, 0.24, true);
+      cottage(p, 0.82, 0.24, 0.17, 0.2);
+      cottage(p, -0.18, 0.2, 0.14, 0.17);
+      for (const [a, b] of [[-1.1, -0.5], [0.3, 1.12]]) { p.box(a, -0.05, b, 0.035, SNOW, INK); if (p.s > 30) for (let x = a + 0.07; x < b - 0.03; x += 0.11) p.stroke([[x, -0.05], [x + 0.02, 0.035]], INK); }
     },
     S(p) {
       const stone = (x, w, h, lean) => { p.shape([[x - w, 0], [x - w + lean, h], [x + w * 0.6 + lean, h + 0.04], [x + w, 0]], SNOW, INK); p.shape([[x + w * 0.1 + lean, h], [x + w * 0.6 + lean, h + 0.04], [x + w, 0], [x + w * 0.2, 0]], INK); };
@@ -191,7 +220,7 @@
       for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
         const ch = map[y][x], px = ox + x * C, py = oy + y * C; ctx.fillStyle = INK;
         if (ch === 'M') { ctx.fillRect(px + 2, py + 1, 2, 1); ctx.fillRect(px + 1, py + 2, 4, 2); ctx.fillRect(px, py + 4, 6, 1); }
-        else if (ch === 'F') { ctx.fillRect(px + 2, py, 1, 6); ctx.fillRect(px + 1, py + 2, 3, 1); ctx.fillRect(px, py + 4, 5, 1); }
+        else if (ch === 'F') { ctx.fillRect(px + 1, py, 3, 1); ctx.fillRect(px, py + 1, 5, 2); ctx.fillRect(px + 1, py + 3, 3, 1); ctx.fillRect(px + 2, py + 4, 1, 2); }
         else if (ch === 'd') { ctx.fillRect(px + 2, py + 3, 2, 1); ctx.fillRect(px + 1, py + 4, 1, 1); ctx.fillRect(px + 4, py + 4, 1, 1); }
         else if (ch === 'L') ctx.fillRect(px, py + 2, 6, 3);
         else if (ch === 'X') { if ((x + y) % 2) ctx.fillRect(px + 2, py + 2, 2, 2); }
