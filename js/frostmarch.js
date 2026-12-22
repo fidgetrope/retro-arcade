@@ -5,48 +5,66 @@
 (() => {
   const A = Arcade, W = A.W, H = A.H;
   const INK = '#1426b8', SNOW = '#f2f5ff', SKY = '#1426b8';
-  const N = 64, SAVE = 'arcade.frostmarch.pos2';
+  const N = 90, WEST = 13, SAVE = 'arcade.frostmarch.pos3';   // WEST: how far the first map sits in from the new edge
   const VIEW_Y = 34, VIEW_H = 178, HORIZON = 142, EYE = 34, UNIT = 92, FOCAL = 112, FAR = 12.5;
   const DIRS = [[0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1]];
   const DNAME = ['NORTH', 'NORTHEAST', 'EAST', 'SOUTHEAST', 'SOUTH', 'SOUTHWEST', 'WEST', 'NORTHWEST'];
 
   // ---------- the land ----------
   // . plains  M mountains  H great hill  d downs  F forest  L mere  X wastes (the edge of the world)
-  // B the ice barrier  P ice pinnacles  T tower  C citadel  K keep  V village  S standing stones  R ruin  W hawthorns  Y lone yew
-  const PLACES = [
+  // B the ice barrier  P ice pinnacles  T tower  C citadel  K keep  V village  S great stones  O small stone circle  G great ring  A stone causeway  R ruin  W hawthorns  Y lone yew
+  const FIRST = [                                   // the first 64-league map, in its own coordinates
     // the south
     ['T', 11, 55, 'TOWER OF EMBERS'], ['C', 31, 57, 'CITADEL OF HALLOWMERE'], ['V', 19, 52, 'THE VILLAGE OF ASHFORD'],
     ['V', 27, 50, 'THE VILLAGE OF ELMSTEAD'], ['V', 36, 52, 'THE VILLAGE OF WILLOWFORD'], ['K', 45, 55, 'THE KEEP OF BRAMBLE'],
-    ['S', 6, 47, 'THE NINE SISTERS'], ['R', 53, 59, 'THE DROWNED CHAPEL'], ['T', 57, 50, 'TOWER OF THE HERON'], ['V', 5, 59, 'THE VILLAGE OF HAWTHORN'],
+    ['O', 6, 47, 'THE NINE SISTERS'], ['R', 53, 59, 'THE DROWNED CHAPEL'], ['T', 57, 50, 'TOWER OF THE HERON'], ['V', 5, 59, 'THE VILLAGE OF HAWTHORN'],
     ['K', 23, 60, 'THE KEEP OF SLOE GATE'], ['V', 42, 47, 'THE VILLAGE OF HAZELDINE'],
     // the middle lands
     ['R', 29, 39, 'THE RUINS OF ROWANGARTH'], ['T', 55, 35, 'TOWER OF THE OWL'], ['K', 10, 36, 'THE KEEP OF THORNE'],
-    ['C', 46, 33, 'CITADEL OF RAVENSCAR'], ['S', 33, 30, 'THE SLEEPING KING STONES'], ['R', 4, 28, 'THE RUINS OF ELDERMOOR'],
+    ['C', 46, 33, 'CITADEL OF RAVENSCAR'], ['G', 33, 30, 'THE SLEEPING KING STONES'], ['R', 4, 28, 'THE RUINS OF ELDERMOOR'],
     ['V', 20, 31, 'THE VILLAGE OF FOXGLOVE'], ['V', 39, 41, 'THE VILLAGE OF BIRCHWELL'], ['K', 60, 28, 'THE KEEP OF LINDEN'],
-    ['S', 52, 43, 'THE HEATHER STONES'], ['C', 16, 43, 'CITADEL OF OAKENGARTH'],
+    ['O', 52, 43, 'THE HEATHER STONES'], ['C', 16, 43, 'CITADEL OF OAKENGARTH'],
     // the high country
     ['V', 27, 22, 'THE VILLAGE OF LAST HEARTH'], ['K', 15, 24, 'THE KEEP OF WYCHELM'], ['T', 43, 25, 'TOWER OF THE RAVEN'],
     ['R', 9, 14, 'THE ABBEY OF YEWS'], ['K', 33, 17, 'THE KEEP OF THE NARROWS'], ['S', 57, 16, 'THE FROST CIRCLE'], ['T', 51, 20, 'TOWER OF STARS'],
     // beyond the barrier
     ['C', 33, 2, 'CITADEL OF THE PALE QUEEN'], ['T', 6, 4, 'THE WHITE TOWER'], ['R', 19, 5, 'THE FROZEN CITY'], ['S', 47, 4, 'THE CROWN OF ICE STONES'], ['K', 59, 6, 'THE KEEP OF RIME']
   ];
-  const BREACHES = [[5, 'THE BEAR STAIR'], [30, 'THE QUEENS ROAD'], [54, 'THE BLUE CLEFT']];    // hidden ways through the barrier
-  const barrierRow = x => 10 + Math.round(Math.sin(x / 5.5) * 1.6 + Math.sin(x / 2.3) * 0.7);
+  const PLACES = FIRST.map(([ch, x, y, n]) => [ch, x + WEST, y, n]).concat([     // and the newer country round it
+    // the far west
+    ['G', 7, 25, 'THE RING OF ORRA'], ['V', 6, 41, 'THE VILLAGE OF ASPENLEY'], ['T', 5, 57, 'TOWER OF THE CURLEW'], ['K', 9, 70, 'THE KEEP OF SEDGEMOOR'],
+    // the far east
+    ['V', 82, 27, 'THE VILLAGE OF LARCHFIELD'], ['K', 84, 45, 'THE KEEP OF HOLLY'], ['O', 80, 59, 'THE GREY DANCERS'], ['R', 85, 70, 'THE SUNKEN ABBEY'],
+    // the south
+    ['V', 22, 75, 'THE VILLAGE OF TEASEL'], ['C', 62, 74, 'CITADEL OF THRIFT'], ['G', 41, 77, 'THE RING OF THE MOTHERS'], ['V', 53, 83, 'THE VILLAGE OF SAMPHIRE'],
+    ['T', 14, 84, 'TOWER OF THE TERN'], ['S', 75, 82, 'THE GIANTS TABLE']
+  ]);
+  // stone causeways: [from, to], a pair of stones to every league, walked down the middle
+  const WAYS = [[[46, 37], [46, 31]], [[41, 70], [41, 75]], [[13, 25], [9, 25]]];
+  // hallowed ground: where stones, an old yew and hawthorns stand near together
+  const SACRED = [[19, 47], [46, 30], [65, 43], [7, 25], [41, 77]];
+  const hallowed = (x, y) => SACRED.some(([sx, sy]) => Math.hypot(x - sx, y - sy) <= 4.5);
+  const BREACHES = [[5 + WEST, 'THE BEAR STAIR'], [30 + WEST, 'THE QUEENS ROAD'], [54 + WEST, 'THE BLUE CLEFT']];    // hidden ways through the barrier
+  const barrierRow = x => 10 + Math.round(Math.sin((x - WEST) / 5.5) * 1.6 + Math.sin((x - WEST) / 2.3) * 0.7);
   // names for stretches of country: [name, centre x, centre y, half width, half height]; the first that fits wins
   const REGIONS = [
     ['THE ROWAN FELLS', 13, 19, 14, 5], ['THE BLACKTHORN FELLS', 49, 19, 15, 6], ['THE VALE OF YEW', 32, 18, 5, 6], ['THE JUNIPER CRAGS', 4, 41, 5, 9],
     ['THE OAKWOOD', 12, 30, 11, 6], ['THE PLAIN OF HOLLIN', 33, 33, 11, 7], ['THE BRACKEN WOLDS', 53, 39, 11, 8], ['THE VALE OF ALDER', 20, 40, 9, 5],
     ['THE SHIRE OF ASH', 30, 49, 15, 6], ['THE GORSE TUMPS', 46, 44, 9, 5], ['THE BEECHWOOD', 11, 55, 9, 6], ['THE WILLOW MERES', 52, 57, 12, 6],
     ['THE HEATHER DOWNS', 22, 60, 12, 4], ['THE BROOM HILLS', 58, 47, 6, 5]
-  ];
-  const region = (x, y) => y < barrierRow(x) ? 'THE ICE REALM' : (REGIONS.find(([, cx, cy, w, h]) => Math.abs(x - cx) <= w && Math.abs(y - cy) <= h) || ['THE OPEN MARCH'])[0];
-  const KIND = { '.': 'THE PLAINS', M: 'THE MOUNTAINS', H: 'A HIGH HILL', F: 'THE FOREST', d: 'THE DOWNS', L: 'THE FROZEN MERE', X: 'THE WASTES', B: 'THE ICE BARRIER', P: 'THE ICE PINNACLES', W: 'THE HAWTHORNS', Y: 'A LONE YEW' };
+  ].map(([n, cx, cy, w, h]) => [n, cx + WEST, cy, w, h]).concat([
+    ['THE ASPEN WOLDS', 7, 30, 7, 18], ['THE SEDGE FENS', 10, 66, 11, 12], ['THE LARCH WOODS', 82, 30, 9, 13], ['THE HOLLY HILLS', 82, 52, 9, 10],
+    ['THE THRIFT COUNTRY', 66, 76, 22, 11], ['THE TEASEL LEAS', 30, 76, 22, 11]
+  ]);
+  const region = (x, y) => y < barrierRow(x) ? 'THE ICE REALM' : hallowed(x, y) ? 'HALLOWED GROUND' : (REGIONS.find(([, cx, cy, w, h]) => Math.abs(x - cx) <= w && Math.abs(y - cy) <= h) || ['THE OPEN MARCH'])[0];
+  const KIND = { '.': 'THE PLAINS', M: 'THE MOUNTAINS', H: 'A HIGH HILL', F: 'THE FOREST', d: 'THE DOWNS', L: 'THE FROZEN MERE', X: 'THE WASTES', B: 'THE ICE BARRIER', P: 'THE ICE PINNACLES', W: 'THE HAWTHORNS', Y: 'A LONE YEW', A: 'THE STONE CAUSEWAY' };
   const BLOCKED = 'XB';
   const hash = (x, y, k = 0) => { let h = (x * 374761393 + y * 668265263 + k * 1442695041) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 
   function buildMap() {
     const m = Array.from({ length: N }, (_, y) => Array.from({ length: N }, (_, x) => (x < 1 || y < 1 || x > N - 2 || y > N - 2) ? 'X' : '.'));
-    const set = (x, y, ch) => { if (x > 0 && y > 0 && x < N - 1 && y < N - 1) m[y][x] = ch; };
+    let shift = WEST;
+    const set = (x, y, ch) => { x += shift; if (x > 0 && y > 0 && x < N - 1 && y < N - 1) m[y][x] = ch; };
     const patch = (cx, cy, rx, ry, ch, density = 1) => { for (let y = cy - ry - 1; y <= cy + ry + 1; y++) for (let x = cx - rx - 1; x <= cx + rx + 1; x++)
       if (Math.hypot((x - cx) / rx, (y - cy) / ry) <= 0.85 + hash(x, y, 7) * 0.35 && hash(x, y, 11) < density) set(x, y, ch); };
     const along = (pts, fn) => { for (let i = 1; i < pts.length; i++) { const [ax, ay] = pts[i - 1], [bx, by] = pts[i], n = Math.max(Math.abs(bx - ax), Math.abs(by - ay));
@@ -73,17 +91,34 @@
     // meres
     patch(51, 57, 5, 2, 'L', 0.9); patch(46, 60, 3, 1, 'L'); patch(59, 61, 3, 1, 'L'); patch(27, 55, 2, 1, 'L'); patch(8, 44, 2, 1, 'L'); patch(35, 26, 2, 1, 'L'); patch(20, 16, 2, 1, 'L'); patch(54, 21, 3, 1, 'L');
     // the ice realm, with a few tongues of ice creeping south
+    shift = 0;
     for (let x = 1; x < N - 1; x++) for (let y = 1; y < barrierRow(x); y++) { m[y][x] = hash(x, y, 23) < 0.035 ? 'P' : '.'; }
+    shift = WEST;
     range([[12, 2], [16, 7]], 1); range([[25, 3], [27, 7]], 1); range([[40, 2], [39, 8]], 1); range([[52, 2], [56, 4]], 1); patch(12, 6, 3, 2, 'L'); patch(43, 7, 2, 1, 'L');
     patch(2, 24, 2, 2, 'P', 0.7); patch(17, 11, 1, 1, 'P', 0.8); patch(45, 29, 1, 1, 'P'); patch(61, 40, 1, 3, 'P', 0.8); patch(1, 56, 1, 2, 'P');
     // the barrier: two leagues thick, so nothing slips through cornerwise
+    shift = 0;
     for (let x = 1; x < N - 1; x++) { const b = barrierRow(x); set(x, b, 'B'); set(x, b + 1, 'B'); }
     for (const [bx] of BREACHES) { let x = bx; for (let y = barrierRow(bx) - 2; y <= barrierRow(bx) + 3; y++) { set(x, y, '.'); set(x + 1, y, '.'); } 
       set(bx - 1, barrierRow(bx) + 2, 'P'); set(bx + 2, barrierRow(bx) + 2, 'P'); }
+    // the newer country: the same pattern of open ground, long ranges and a few solid woods
+    patch(6, 33, 4, 5, 'F'); patch(82, 33, 6, 5, 'F'); patch(9, 63, 5, 3, 'F'); patch(30, 80, 7, 4, 'F'); patch(72, 68, 5, 3, 'F'); patch(84, 17, 3, 2, 'F'); patch(57, 68, 3, 2, 'F', 0.5);
+    patch(82, 52, 5, 6, 'd', 0.6); patch(78, 49, 3, 3, 'H', 0.6); patch(20, 68, 6, 2, 'd', 0.7); patch(68, 83, 7, 3, 'H', 0.45); patch(5, 49, 3, 4, 'H', 0.5); patch(51, 72, 3, 3, 'd', 0.6);
+    chain([[30, 68], [36, 70]]); chain([[47, 79], [55, 77]]); chain([[79, 38], [85, 40]]);
+    range([[1, 17], [5, 20], [11, 18]]); range([[77, 20], [82, 23], [88, 21]]); range([[1, 78], [8, 76], [15, 79]], 1); range([[47, 66], [58, 64], [67, 67]], 1);
+    range([[76, 64], [80, 74], [88, 76]], 1); range([[25, 84], [34, 87]], 1);
+    patch(16, 72, 4, 2, 'L', 0.9); patch(67, 78, 3, 2, 'L'); patch(84, 62, 2, 2, 'L'); patch(8, 82, 3, 1, 'L'); patch(36, 66, 2, 1, 'L');
     // a few hawthorn outcrops and lone yews, only on open ground
     for (const [ch, spots] of [['W', [[13, 49], [24, 58], [33, 42], [18, 34], [50, 41], [57, 23], [6, 17], [38, 50]]], ['Y', [[9, 49], [35, 21], [22, 39], [49, 51], [59, 38]]]])
-      for (const [x, y] of spots) if (m[y][x] === '.') m[y][x] = ch;
-    for (const [ch, x, y] of PLACES) { set(x, y, ch); }
+      for (const [x, y] of spots) if (m[y][x + WEST] === '.') m[y][x + WEST] = ch;
+    for (const [ch, x, y] of [['W', 4, 21], ['W', 79, 56], ['W', 26, 71], ['W', 60, 86], ['W', 86, 36], ['Y', 11, 52], ['Y', 71, 72], ['Y', 18, 80]]) if (m[y][x] === '.') m[y][x] = ch;
+    // hallowed ground: clear it, then set a yew and two hawthorn clumps about the stones
+    for (const [sx, sy] of SACRED) {
+      for (let y = sy - 3; y <= sy + 3; y++) for (let x = sx - 3; x <= sx + 3; x++) if ('MHdFLPWY'.includes(m[y][x]) && Math.hypot(x - sx, y - sy) <= 3.6) m[y][x] = '.';
+      set(sx + 3, sy - 2, 'Y'); set(sx - 3, sy - 1, 'W'); set(sx + 2, sy + 3, 'W');
+    }
+    for (const [[ax, ay], [bx, by]] of WAYS) along([[ax, ay], [bx, by]], (x, y) => set(x, y, 'A'));
+    for (const [ch, x, y] of PLACES) { set(x, y, ch); }          // shift is 0 by now
     return m;
   }
 
@@ -375,6 +410,31 @@
     }
   };
 
+  // one standing stone. 'slab' is a tall thin flag with a slanting top, 'boulder' a squat rounded one, 'post' a rough pillar
+  function monolith(p, kind, h, k) {
+    const r = i => hash(i, Math.floor(k * 9973), 57), lean = (r(1) - 0.5) * h * 0.14;
+    const w = h * { slab: 0.2, boulder: 0.46, post: 0.17 }[kind] * (0.8 + r(2) * 0.45);
+    const top = kind === 'slab' ? [[-w * 0.85, h * (0.68 + r(3) * 0.2)], [w * 0.15, h * (0.95 + r(4) * 0.05)], [w * 0.9, h * (0.8 + r(5) * 0.2)]]
+      : kind === 'boulder' ? [[-w * 0.95, h * 0.55], [-w * 0.45, h * 0.94], [w * 0.3, h], [w * 0.9, h * 0.62]]
+      : [[-w * 0.8, h * 0.82], [-w * 0.2, h], [w * 0.55, h * 0.93], [w * 0.8, h * 0.7]];
+    if (kind === 'boulder') {                                                        // weathered and lumpy, narrower at the foot
+      const out = [[-0.62, 0], [-0.98, 0.3], [-0.86, 0.66], [-0.42, 0.82 + r(3) * 0.18], [0.1, 0.9], [0.5, 0.78 + r(4) * 0.2], [0.92, 0.52], [0.98, 0.24], [0.68, 0]];
+      p.shape(out.map(([x, y]) => [x * w, y * h]), SNOW, INK);
+      p.shape([[w * 0.5, h * (0.7 + r(4) * 0.12)], [w * 0.88, h * 0.5], [w * 0.92, h * 0.24], [w * 0.66, h * 0.04], [w * 0.4, h * 0.04], [w * 0.62, h * 0.34]], INK);
+      if (p.s * h > 20) p.stroke([[-w * 0.5, h * 0.42], [-w * 0.1, h * 0.56], [w * 0.14, h * 0.5]], INK);
+      return;
+    }
+    const lift = ([x, y]) => [x + lean * y / h, y], face = [[-w, 0], ...top.map(lift), [w, 0]];
+    p.shape(face, SNOW, INK);
+    const edge = lift(top[top.length - 1]);
+    p.shape([[w * 0.35, 0], lift([w * 0.25, h * 0.6]), edge, [w, 0]], INK);          // the shaded side
+    if (p.s * h > 34) { p.stroke([lift([-w * 0.45, h * 0.3]), lift([-w * 0.1, h * 0.52])], INK); p.stroke([lift([-w * 0.5, h * 0.62]), lift([-w * 0.3, h * 0.66])], INK); }
+  }
+  // where the stones of each monument stand, in leagues from the middle of its own square: [east, south, height, kind]
+  const ring = (n, radius, kind, h, vary) => Array.from({ length: n }, (_, i) => { const a = Math.PI * 2 * (i + 0.5) / n;
+    return [Math.cos(a) * radius, Math.sin(a) * radius, h + hash(i, n, 61) * vary, kind]; });
+  const RINGS = { O: ring(9, 0.75, 'boulder', 0.2, 0.12).concat([[0, 0, 0.34, 'post']]), G: ring(14, 1.35, 'slab', 0.6, 0.38) };
+
   const half = document.createElement('canvas');
   function mirrored(ctx, art, v, cx, base, size, MID) {   // draw the left half and reflect it, so buildings stand true
     const H = ctx.canvas.height; if (half.width !== MID * 2 || half.height !== H) { half.width = MID * 2; half.height = H; }
@@ -415,15 +475,23 @@
     for (let dy = -span; dy <= span; dy++) for (let dx = -span; dx <= span; dx++) {
       const mx = x + dx, my = y + dy, ch = (mx < 0 || my < 0 || mx >= N || my >= N) ? 'X' : map[my][mx];
       if (ch === '.') continue;
-      const f = dx * fx + dy * fy, s = dy * fx - dx * fy;                  // how far ahead and how far right
-      if (f < 0.65 || f > FAR || Math.abs(s) > f * (reach + 0.05) + 1.2) continue;
-      list.push({ ch, f, s, mx, my });
+      const see = (ex, ey, stone) => {                                     // add one thing, if it is in sight
+        const f = ex * fx + ey * fy, s = ey * fx - ex * fy;                // how far ahead and how far right
+        if (f >= 0.65 && f <= FAR && Math.abs(s) <= f * (reach + 0.05) + 1.2) list.push({ ch, f, s, mx, my, stone });
+      };
+      if (RINGS[ch]) RINGS[ch].forEach((st, i) => see(dx + st[0], dy + st[1], [st[3], st[2], i]));
+      else if (ch === 'A') {                                               // a stone to either side of the path
+        const way = WAYS.find(([[ax, ay], [bx, by]]) => mx >= Math.min(ax, bx) && mx <= Math.max(ax, bx) && my >= Math.min(ay, by) && my <= Math.max(ay, by));
+        const ns = way && way[0][0] === way[1][0];
+        for (const side of [-1, 1]) see(dx + (ns ? side * 0.48 : 0), dy + (ns ? 0 : side * 0.48), ['post', 0.36 + hash(mx, my, side + 63) * 0.18, side]);
+      } else see(dx, dy);
     }
     list.sort((a, b) => b.f - a.f || Math.abs(b.s) - Math.abs(a.s));
     for (const o of list) {
       const v = hash(o.mx, o.my, 5);
       const cx = wide / 2 + o.s / o.f * FOCAL * k, base = hor + EYE * k / o.f, size = UNIT * k / o.f;
-      if ('TCKR'.includes(o.ch)) mirrored(ctx, ART[o.ch], v, Math.round(cx), base, size, 160 * k);
+      if (o.stone) monolith(pen(ctx, cx, base, size, 1), o.stone[0], o.stone[1], hash(o.mx, o.my, o.stone[2] + 70));
+      else if ('TCKR'.includes(o.ch)) mirrored(ctx, ART[o.ch], v, Math.round(cx), base, size, 160 * k);
       else ART[o.ch](pen(ctx, cx, base, size, o.ch === 'W' ? (fy > 0 ? -1 : 1) : hash(o.mx, o.my, 9) < 0.5 ? -1 : 1), v);
     }
     despeckle(ctx, wide, k);
@@ -434,7 +502,7 @@
   function make() {
     const map = buildMap();
     const names = {}; for (const [, x, y, n] of PLACES) names[x + ',' + y] = n;
-    let pos = { x: 11, y: 55, dir: 0 }, mode = 'title', clock = 0, msg = '', msgT = 0;
+    let pos = { x: 11 + WEST, y: 55, dir: 0 }, mode = 'title', clock = 0, msg = '', msgT = 0;
     try { const s = JSON.parse(localStorage.getItem(SAVE)); if (s && map[s.y] && map[s.y][s.x] && !BLOCKED.includes(map[s.y][s.x])) pos = s; } catch (e) { /* start at the tower */ }
     const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(pos)); } catch (e) { /* carry on */ } };
     for (const [bx, n] of BREACHES) for (let y = barrierRow(bx) - 1; y <= barrierRow(bx) + 2; y++) { names[bx + ',' + y] = n; names[(bx + 1) + ',' + y] = n; }
@@ -470,7 +538,8 @@
     function drawMap(ctx) {                                // always laid out for the classic size; the caller fits it in
       ctx.fillStyle = SNOW; ctx.fillRect(0, 0, W, H);
       A.text(ctx, 'THE FROSTMARCH', W / 2, 6, INK, 2, 'center');
-      const C = 3, ox = (W - N * C) / 2, oy = 24;
+      const C = 3, ox = 0, oy = 0;
+      ctx.save(); ctx.translate(16, 22); ctx.scale(192 / (N * C), 192 / (N * C));      // the whole land shrunk to fit
       for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
         const ch = map[y][x], px = ox + x * C, py = oy + y * C; ctx.fillStyle = INK;
         if (ch === 'M') { ctx.fillRect(px + 1, py, 1, 1); ctx.fillRect(px, py + 1, 3, 2); }
@@ -483,9 +552,13 @@
         else if (ch === 'B') ctx.fillRect(px, py, 3, 3);
         else if (ch === 'P') ctx.fillRect(px + 1, py, 1, 3);
         else if (ch === 'X') { if ((x + y) % 2) ctx.fillRect(px + 1, py + 1, 1, 1); }
+        else if (ch === 'A') ctx.fillRect(px + 1, py + 1, 1, 1);
         else if (ch !== '.') { ctx.fillStyle = '#e01050'; ctx.fillRect(px, py, 3, 3); }
       }
       if (((clock * 3) | 0) % 2 === 0) { const px = ox + pos.x * C, py = oy + pos.y * C, [vx, vy] = DIRS[pos.dir]; ctx.fillStyle = '#e01050'; ctx.fillRect(px - 1, py - 1, 5, 5); ctx.fillRect(px + vx * 5, py + vy * 5, 3, 3); }
+      ctx.strokeStyle = '#e01050'; ctx.lineWidth = 1.5;                                    // rings about the hallowed ground
+      for (const [x, y] of SACRED) { ctx.beginPath(); ctx.arc(ox + x * C + 1.5, oy + y * C + 1.5, C * 4.5, 0, Math.PI * 2); ctx.stroke(); }
+      ctx.restore();
       A.text(ctx, here(pos.x, pos.y) + ' - ' + region(pos.x, pos.y), W / 2, 224, INK, 1, 'center');
       A.text(ctx, 'DOWN OR FIRE: LOOK AGAIN', W / 2, 242, INK, 1, 'center');
     }
@@ -528,7 +601,7 @@
     }
 
     A.debug = A.debug || {};
-    A.debug.frostmarch = { map, region, blocked: BLOCKED, breaches: BREACHES, barrierRow, pos: () => pos, go: (x, y, dir) => { pos = { x, y, dir }; mode = 'look'; }, draw, places: PLACES };
+    A.debug.frostmarch = { map, region, blocked: BLOCKED, breaches: BREACHES, barrierRow, sacred: SACRED, pos: () => pos, go: (x, y, dir) => { pos = { x, y, dir }; mode = 'look'; }, draw, places: PLACES };
     return { update, draw, setView };
   }
 
