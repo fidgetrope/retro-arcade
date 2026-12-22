@@ -5,7 +5,7 @@
   const A = Arcade, W = A.W, H = A.H;
   const INK = '#1426b8', SNOW = '#f2f5ff', SKY = '#1426b8';
   const N = 64, SAVE = 'arcade.frostmarch.pos2';
-  const VIEW_Y = 34, VIEW_H = 178, HORIZON = 112, EYE = 74, UNIT = 92, FOCAL = 112, FAR = 9.5;
+  const VIEW_Y = 34, VIEW_H = 178, HORIZON = 142, EYE = 34, UNIT = 92, FOCAL = 112, FAR = 12.5;
   const DIRS = [[0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1]];
   const DNAME = ['NORTH', 'NORTHEAST', 'EAST', 'SOUTHEAST', 'SOUTH', 'SOUTHWEST', 'WEST', 'NORTHWEST'];
 
@@ -211,7 +211,7 @@
     },
     F(p, v) {                                              // a broadleaf wood of oaks, limes and birches, back row first
       const trees = [[-0.66, 0.1, 0.5], [0.04, 0.13, 0.58], [0.7, 0.1, 0.46], [-0.9, 0, 0.4], [-0.34, 0, 0.62], [0.34, 0, 0.52], [0.9, 0, 0.42]];
-      trees.forEach(([x, y, h], i) => tree(p, x, y, h * (0.86 + ((v * (i + 3) * 5) % 1) * 0.3), (i + Math.floor(v * 7)) % 3));
+      trees.forEach(([x, y, h], i) => tree(p, x, y * 0.4, h * 1.45 * (0.86 + ((v * (i + 3) * 5) % 1) * 0.3), (i + Math.floor(v * 7)) % 3));
     },
     d(p, v) {                                              // low downs rolling one behind another
       rise(p, -0.3 + v * 0.3, 0.86, 0.3 + v * 0.08, 0.18);
@@ -251,7 +251,7 @@
       land(p, [[-0.56, 0], [-0.36, 0.07], [-0.18, 0.12], [0.18, 0.12], [0.36, 0.07], [0.56, 0]]);
       p.shape([[-0.17, 0.12], [-0.13, 0.98], [0.13, 0.98], [0.17, 0.12]], SNOW, INK); shade(p, 0.06, 0.11, 0.16, 0.94);
       p.box(-0.2, 0.98, 0.2, 1.08, SNOW, INK); crenels(p, -0.2, 0.2, 1.08, 4, 0.07);
-      p.shape([[-0.15, 1.15], [0, 1.46], [0.15, 1.15]], SNOW, INK); p.box(-1.5 / p.s, 1.45, 0, 1.6, SNOW);
+      p.shape([[-0.15, 1.15], [0, 1.46], [0.15, 1.15]], SNOW, INK); p.box(-1.5 / p.s, 1.45, 0, 1.52, SNOW);
       slit(p, 0, 0.74, 0.14); slit(p, 0, 0.48, 0.12);
       door(p, 0, 0.075, 0.25, 0.12);
     },
@@ -268,7 +268,7 @@
       door(p, 0, 0.08, 0.23);
     },
     V(p) {                                                 // an English hamlet: church, thatched cottages, a tree and a dry-stone wall
-      tree(p, 0.98, 0.08, 0.66, 0); tree(p, -1.06, 0.1, 0.56, 1);
+      tree(p, 0.98, 0.03, 0.88, 0); tree(p, -1.06, 0.04, 0.76, 1);
       church(p, 0.02);
       cottage(p, -0.68, 0.3, 0.2, 0.24, true);
       cottage(p, 0.82, 0.24, 0.17, 0.2);
@@ -315,11 +315,11 @@
     ctx.fillStyle = SNOW; ctx.fillRect(0, HORIZON, W, VIEW_Y + VIEW_H - HORIZON);
     // clean snow everywhere, with a few cracks in the ice realm
     if (y < barrierRow(x)) for (let i = 0; i < 4; i++) {
-      const d = 0.15 + hash(i, x * 41 + y, dir) * 0.85, yy = HORIZON + 6 + Math.floor(d * d * 86), xx = 8 + Math.floor(hash(i, y * 37 + x, 2) * (W - 16)), k = 1 + Math.floor((yy - HORIZON) / 22);
+      const d = 0.15 + hash(i, x * 41 + y, dir) * 0.85, yy = HORIZON + 4 + Math.floor(d * d * 62), xx = 8 + Math.floor(hash(i, y * 37 + x, 2) * (W - 16)), k = 1 + Math.floor((yy - HORIZON) / 22);
       line(ctx, [xx - k * 3, yy], [xx + k * 3, yy + (i % 2 ? k : -k)], INK);
     }
     const [vx, vy] = DIRS[dir], L = Math.hypot(vx, vy), fx = vx / L, fy = vy / L, list = [];
-    for (let dy = -10; dy <= 10; dy++) for (let dx = -10; dx <= 10; dx++) {
+    for (let dy = -13; dy <= 13; dy++) for (let dx = -13; dx <= 13; dx++) {
       const mx = x + dx, my = y + dy, ch = (mx < 0 || my < 0 || mx >= N || my >= N) ? 'X' : map[my][mx];
       if (ch === '.') continue;
       const f = dx * fx + dy * fy, s = dy * fx - dx * fy;                  // how far ahead and how far right
