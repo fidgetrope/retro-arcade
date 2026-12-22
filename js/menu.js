@@ -118,9 +118,11 @@
     let cw = A.W, ch = A.H;
     if (inst && inst.setView) [cw, ch] = inst.setView(wide ? stage.clientWidth : 0, stage.clientHeight);
     if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; }
+    const fine = !!(inst && inst.setView);                // finely drawn games are scaled smoothly to any size
+    gameEl.classList.toggle('fine', fine);
     const edge = wide ? 0 : 8, w = stage.clientWidth - edge, h = stage.clientHeight - edge;
     let s = Math.min(w / cw, h / ch);
-    if (!wide && s >= 2) s = Math.floor(s);
+    if (!fine && s >= 2) s = Math.floor(s);
     cv.style.width = Math.floor(cw * s) + 'px'; cv.style.height = Math.floor(ch * s) + 'px';
   }
   addEventListener('resize', fit); addEventListener('orientationchange', () => setTimeout(fit, 150));

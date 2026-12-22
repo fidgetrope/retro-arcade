@@ -20,8 +20,8 @@ All the code is in `js/frostmarch.js`.
 
 ## The two views
 
-- Classic: 224 by 256, for a phone held upright.
-- Wide (the WIDE button, phone on its side): the same drawings three times as fine, a broader outlook and small see-through keys.
+- Upright: laid out on 224 by 256, drawn three times as fine.
+- Wide (the WIDE button, phone on its side): the same fineness, a broader outlook and small see-through keys.
 - Anything drawn should work at both sizes: `drawView` takes the width and the fineness.
 
 ## The map

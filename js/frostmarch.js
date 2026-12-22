@@ -1,7 +1,7 @@
 // Frostmarch: first build of a turn-based strategy epic. For now, walk the frozen land and look around.
 // Original world, map and art. Nothing is drawn from pictures: every feature is a shape, scaled by distance.
 // Controls: LEFT/RIGHT turn, fire (or up) walks one league, DOWN shows the map.
-// Two views: the classic upright one, and a wide one (phone on its side) drawn three times as fine.
+// Two views, both drawn three times as fine as the other games: upright, and wide for a phone on its side.
 (() => {
   const A = Arcade, W = A.W, H = A.H;
   const INK = '#1426b8', SNOW = '#f2f5ff', SKY = '#1426b8';
@@ -88,7 +88,7 @@
   }
 
   // ---------- drawing with hard pixel edges ----------
-  let brush = 1;                                          // the width of the pen: 1 in the classic view, 2 in the finer one
+  let brush = 1;                                          // the width of the pen: 2 when drawing finely
   function poly(ctx, pts, fill) {                        // scanline fill: no soft edges, so it stays crisp
     if (!fill) return;
     let lo = Infinity, hi = -Infinity; for (const p of pts) { lo = Math.min(lo, p[1]); hi = Math.max(hi, p[1]); }
@@ -461,9 +461,9 @@
     }
 
     // the size of the picture: classic unless the page asks for the wide one, shaped to fit the screen it has
-    let view = { w: W, h: H, k: 1 };
+    const upright = { w: W, h: H, k: 3 }; let view = upright;
     function setView(width, height) {
-      view = width ? { w: Math.round(Math.max(300, Math.min(500, 224 * width / height))), h: 224, k: 3 } : { w: W, h: H, k: 1 };
+      view = width ? { w: Math.round(Math.max(300, Math.min(500, 224 * width / height))), h: 224, k: 3 } : upright;
       return [view.w * view.k, view.h * view.k];
     }
 
@@ -492,7 +492,7 @@
 
     const scene = document.createElement('canvas'), pencil = scene.getContext('2d', { willReadFrequently: true }); let drawn = '';
     function draw(ctx) {
-      const { w, h, k } = view, wide = k > 1, mid = w / 2;
+      const { w, h, k } = view, wide = view !== upright, mid = w / 2;
       ctx.save();
       if (mode === 'map') {
         const z = h * k / H;
