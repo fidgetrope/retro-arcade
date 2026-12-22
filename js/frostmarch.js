@@ -122,13 +122,15 @@
     p.shape(arch(x, w * 1.4, h + w * 0.4), SNOW, INK);
     if (p.s * w > 8) { const outer = arch(x, w * 1.4, h + w * 0.4), inner = arch(x, w, h); for (let i = 1; i < 6; i++) p.stroke([inner[i], outer[i]], INK); for (const y of [0.3, 0.6]) { p.stroke([[x - w * 1.4, h * y], [x - w, h * y]], INK); p.stroke([[x + w, h * y], [x + w * 1.4, h * y]], INK); } }
   }
-  function door(p, x, w, h) {                              // an arched plank door with iron hinges, a ring handle and a step
-    if (p.s * w < 4) return p.shape(arch(x, w, h), INK);
-    surround(p, x, w, h); p.shape(arch(x, w, h), SNOW, INK);
-    for (const k of [-0.5, 0, 0.5]) p.stroke([[x + w * k, 0], [x + w * k, h - w * 0.55]], INK);
-    for (const y of [0.2, 0.62]) { p.box(x - w, h * y, x + w * 0.45, h * y + 1.5 / p.s, INK); }
-    p.box(x + w * 0.5, h * 0.4, x + w * 0.74, h * 0.4 + 2 / p.s, INK);
-    p.box(x - w * 1.7, -2.5 / p.s, x + w * 1.7, 0, SNOW, INK);
+  function door(p, x, w, h, base = 0) {                   // an arched plank door with iron hinges, a ring handle and a step
+    const q = base ? { s: p.s, shape: (pts, f, e) => p.shape(pts.map(([a, b]) => [a, b + base]), f, e), stroke: (pts, c) => p.stroke(pts.map(([a, b]) => [a, b + base]), c),
+      box: (a, b, c, d, f, e) => p.box(a, b + base, c, d + base, f, e) } : p;
+    if (q.s * w < 4) return q.shape(arch(x, w, h), INK);
+    surround(q, x, w, h); q.shape(arch(x, w, h), SNOW, INK);
+    for (const k of [-0.5, 0, 0.5]) q.stroke([[x + w * k, 0], [x + w * k, h - w * 0.55]], INK);
+    for (const y of [0.2, 0.62]) q.box(x - w, h * y, x + w * 0.45, h * y + 1.5 / q.s, INK);
+    q.box(x + w * 0.5, h * 0.4, x + w * 0.74, h * 0.4 + 2 / q.s, INK);
+    q.box(x - w * 1.7, -2.5 / q.s, x + w * 1.7, 0, SNOW, INK);
   }
   function gate(p, x, w, h) {                              // a gateway with its portcullis half raised
     if (p.s * w < 5) return p.shape(arch(x, w, h), INK);
@@ -138,6 +140,8 @@
     for (let y = lift + step * 0.4; y < h - w * 0.8; y += step) p.stroke([[x - w + 1 / p.s, y], [x + w - 1 / p.s, y]], SNOW);
     p.box(x - w * 1.6, -2.5 / p.s, x + w * 1.6, 0, SNOW, INK);
   }
+  const slit = (p, x, y, h) => p.box(x - 0.022, y, x + 0.022, y + h, INK);
+  const shade = (p, x0, x1, y0, y1) => { if (p.s < 26) return; for (const x of [x0, x1]) p.stroke([[x, y0], [x, y1]], INK); };   // two light lines, no more
   const turret = (p, x, w, h, roof) => {
     p.box(x - w, 0, x + w, h, SNOW, INK); stones(p, x - w, x + w * 0.35, h); hatch(p, x + w * 0.35, x + w, 1 / p.s, h - 1 / p.s);
     if (roof) { p.shape([[x - w * 1.35, h], [x, h + roof], [x + w * 1.35, h]], SNOW, INK); roofShade(p, x, w * 1.35, h, roof); }
@@ -255,14 +259,26 @@
         p.stroke([[x - w * 0.7 + lean, hh * 0.66], [x - w * 0.25, hh * 0.3], [x - w * 0.4, 0]], INK);
       }
     },
-    T(p) { turret(p, 0, 0.17, 1.02, 0.34); door(p, 0, 0.085, 0.27); p.stroke([[0, 1.36], [0, 1.54]], SNOW); p.shape([[0, 1.54], [0.2, 1.5], [0, 1.45]], SNOW, INK); },
-    C(p) {
-      turret(p, -0.78, 0.15, 0.66, 0.26); turret(p, 0.78, 0.15, 0.66, 0.26); turret(p, 0.2, 0.17, 0.95, 0.3); turret(p, -0.28, 0.13, 0.8, 0.22);
-      p.box(-0.78, 0, 0.78, 0.4, SNOW, INK); stones(p, -0.76, 0.76, 0.4); crenels(p, -0.66, 0.66, 0.4, 8, 0.07);
-      gate(p, 0, 0.16, 0.31);
-      if (p.s > 40) for (const x of [-0.56, -0.38, 0.38, 0.56]) p.box(x - 0.012, 0.16, x + 0.012, 0.29, INK);      // arrow slits
+    T(p) {                                                 // a slim watch tower on its mound, mirrored about the middle
+      land(p, [[-0.56, 0], [-0.36, 0.07], [-0.18, 0.12], [0.18, 0.12], [0.36, 0.07], [0.56, 0]]);
+      p.shape([[-0.17, 0.12], [-0.13, 0.98], [0.13, 0.98], [0.17, 0.12]], SNOW, INK); shade(p, 0.06, 0.11, 0.16, 0.94);
+      p.box(-0.2, 0.98, 0.2, 1.08, SNOW, INK); crenels(p, -0.2, 0.2, 1.08, 4, 0.07);
+      p.shape([[-0.15, 1.15], [0, 1.46], [0.15, 1.15]], SNOW, INK); p.stroke([[0, 1.46], [0, 1.58]], SNOW); p.stroke([[0, 1.46], [0, 1.58]], INK);
+      slit(p, 0, 0.74, 0.14); slit(p, 0, 0.48, 0.12);
+      door(p, 0, 0.075, 0.25, 0.12);
     },
-    K(p) { p.box(-0.42, 0, 0.42, 0.52, SNOW, INK); stones(p, -0.42, 0.16, 0.52); hatch(p, 0.16, 0.42, 1 / p.s, 0.52 - 1 / p.s); crenels(p, -0.48, 0.48, 0.52, 5, 0.1); door(p, -0.13, 0.08, 0.23); p.box(-0.28, 0.32, -0.2, 0.42, INK); p.box(0, 0.32, 0.08, 0.42, INK); },
+    C(p) {                                                 // a citadel: two flanking towers, a high central keep and one great gate
+      for (const x of [-0.8, 0.8]) { p.box(x - 0.15, 0, x + 0.15, 0.62, SNOW, INK); p.shape([[x - 0.2, 0.62], [x, 0.94], [x + 0.2, 0.62]], SNOW, INK); slit(p, x, 0.3, 0.16); shade(p, x + 0.05, x + 0.12, 0.04, 0.58); }
+      p.box(-0.3, 0.4, 0.3, 0.9, SNOW, INK); crenels(p, -0.3, 0.3, 0.9, 5, 0.09); slit(p, -0.13, 0.62, 0.15); slit(p, 0.13, 0.62, 0.15);
+      p.shape([[-0.68, 0], [-0.6, 0.46], [0.6, 0.46], [0.68, 0]], SNOW, INK); crenels(p, -0.6, 0.6, 0.46, 9, 0.08);
+      gate(p, 0, 0.14, 0.3); slit(p, -0.42, 0.16, 0.14); slit(p, 0.42, 0.16, 0.14);
+    },
+    K(p) {                                                 // a squat keep with a turret at each corner
+      for (const x of [-0.4, 0.4]) { p.box(x - 0.11, 0, x + 0.11, 0.66, SNOW, INK); crenels(p, x - 0.13, x + 0.13, 0.66, 3, 0.08); slit(p, x, 0.34, 0.14); }
+      p.box(-0.29, 0, 0.29, 0.52, SNOW, INK); crenels(p, -0.29, 0.29, 0.52, 5, 0.08);
+      slit(p, -0.14, 0.32, 0.1); slit(p, 0.14, 0.32, 0.1);
+      door(p, 0, 0.08, 0.23);
+    },
     V(p) {                                                 // an English hamlet: church, thatched cottages, a tree and a dry-stone wall
       tree(p, 0.98, 0.08, 0.66, 0); tree(p, -1.06, 0.1, 0.56, 1);
       church(p, 0.02);
@@ -287,19 +303,23 @@
       p.shape(pts, INK, INK);
       p.stroke([[-0.5, 0.03], [-0.1, 0.03]], SNOW); p.stroke([[0.15, -0.04], [0.6, -0.04]], SNOW); p.stroke([[-0.3, -0.07], [-0.05, -0.07]], SNOW);
     },
-    X(p, v) { p.shape([[-0.8, 0], [-0.5, 0.3 + v * 0.2], [-0.32, 0.12], [-0.05, 0.55 - v * 0.2], [0.2, 0.1], [0.45, 0.36], [0.8, 0]], SNOW, INK); }
+    X(p, v) {                                              // the wastes: a broken, jagged skyline, never twice the same
+      const k = Math.floor(v * 9973), top = [[-1.2, 0]];
+      let x = -1.0;
+      for (let i = 0; x < 1.0; i++) { top.push([x, i % 2 ? 0.04 + hash(i, k, 1) * 0.16 : 0.14 + Math.pow(hash(i, k, 2), 2) * 0.62]); x += 0.14 + hash(i, k, 3) * 0.3; }
+      top.push([1.2, 0]); land(p, top);
+      if (p.s > 30) for (let i = 1; i < top.length - 1; i++) if (top[i][1] > 0.34 && hash(i, k, 4) < 0.5) p.stroke([top[i], [top[i][0] + (hash(i, k, 5) - 0.5) * 0.14, top[i][1] * 0.6], [top[i][0] + (hash(i, k, 6) - 0.5) * 0.2, top[i][1] * 0.25]], INK);
+    }
   };
 
   function drawView(ctx, map, x, y, dir) {
     ctx.save(); ctx.beginPath(); ctx.rect(0, VIEW_Y, W, VIEW_H); ctx.clip();
     ctx.fillStyle = SKY; ctx.fillRect(0, VIEW_Y, W, HORIZON - VIEW_Y);
     ctx.fillStyle = SNOW; ctx.fillRect(0, HORIZON, W, VIEW_Y + VIEW_H - HORIZON);
-    // a clean snowfield: just the odd tuft of grass, or a crack or two in the ice realm
-    const icy = y < barrierRow(x);
-    for (let i = 0; i < (icy ? 4 : 7); i++) {
+    // clean snow everywhere, with a few cracks in the ice realm
+    if (y < barrierRow(x)) for (let i = 0; i < 4; i++) {
       const d = 0.15 + hash(i, x * 41 + y, dir) * 0.85, yy = HORIZON + 6 + Math.floor(d * d * 86), xx = 8 + Math.floor(hash(i, y * 37 + x, 2) * (W - 16)), k = 1 + Math.floor((yy - HORIZON) / 22);
-      if (icy) line(ctx, [xx - k * 3, yy], [xx + k * 3, yy + (i % 2 ? k : -k)], INK);
-      else { line(ctx, [xx, yy], [xx, yy - k - 2], INK); line(ctx, [xx - 2, yy], [xx - 2 - k, yy - k], INK); line(ctx, [xx + 2, yy], [xx + 2 + k, yy - k - 1], INK); }
+      line(ctx, [xx - k * 3, yy], [xx + k * 3, yy + (i % 2 ? k : -k)], INK);
     }
     const [vx, vy] = DIRS[dir], L = Math.hypot(vx, vy), fx = vx / L, fy = vy / L, list = [];
     for (let dy = -10; dy <= 10; dy++) for (let dx = -10; dx <= 10; dx++) {
@@ -312,7 +332,7 @@
     list.sort((a, b) => b.f - a.f || Math.abs(b.s) - Math.abs(a.s));
     for (const o of list) {
       const v = hash(o.mx, o.my, 5);
-      ART[o.ch](pen(ctx, W / 2 + o.s / o.f * FOCAL, HORIZON + EYE / o.f, UNIT / o.f, hash(o.mx, o.my, 9) < 0.5 ? -1 : 1), v);
+      ART[o.ch](pen(ctx, W / 2 + o.s / o.f * FOCAL, HORIZON + EYE / o.f, UNIT / o.f, !'TCK'.includes(o.ch) && hash(o.mx, o.my, 9) < 0.5 ? -1 : 1), v);
     }
     ctx.restore();
   }
