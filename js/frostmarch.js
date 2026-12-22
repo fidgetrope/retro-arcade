@@ -41,7 +41,7 @@
   ]);
   // stone causeways: [from, to], a pair of stones to every league, walked down the middle
   const WAYS = [[[46, 37], [46, 31]], [[41, 70], [41, 75]], [[13, 25], [9, 25]]];
-  // hallowed ground: where stones, an old yew and hawthorns stand near together
+  // hallowed ground: where stones, an old yew, hawthorns and a mere lie near together
   const SACRED = [[19, 47], [46, 30], [65, 43], [7, 25], [41, 77]];
   const hallowed = (x, y) => SACRED.some(([sx, sy]) => Math.hypot(x - sx, y - sy) <= 4.5);
   const BREACHES = [[5 + WEST, 'THE BEAR STAIR'], [30 + WEST, 'THE QUEENS ROAD'], [54 + WEST, 'THE BLUE CLEFT']];    // hidden ways through the barrier
@@ -116,6 +116,7 @@
     for (const [sx, sy] of SACRED) {
       for (let y = sy - 3; y <= sy + 3; y++) for (let x = sx - 3; x <= sx + 3; x++) if ('MHdFLPWY'.includes(m[y][x]) && Math.hypot(x - sx, y - sy) <= 3.6) m[y][x] = '.';
       set(sx + 3, sy - 2, 'Y'); set(sx - 3, sy - 1, 'W'); set(sx + 2, sy + 3, 'W');
+      for (const [x, y] of [[-3, 2], [-3, 3], [-2, 3]]) if (m[sy + y][sx + x] === '.') m[sy + y][sx + x] = 'L';    // and a still water
     }
     for (const [[ax, ay], [bx, by]] of WAYS) along([[ax, ay], [bx, by]], (x, y) => set(x, y, 'A'));
     for (const [ch, x, y] of PLACES) { set(x, y, ch); }          // shift is 0 by now
@@ -417,11 +418,18 @@
     const top = kind === 'slab' ? [[-w * 0.85, h * (0.68 + r(3) * 0.2)], [w * 0.15, h * (0.95 + r(4) * 0.05)], [w * 0.9, h * (0.8 + r(5) * 0.2)]]
       : kind === 'boulder' ? [[-w * 0.95, h * 0.55], [-w * 0.45, h * 0.94], [w * 0.3, h], [w * 0.9, h * 0.62]]
       : [[-w * 0.8, h * 0.82], [-w * 0.2, h], [w * 0.55, h * 0.93], [w * 0.8, h * 0.7]];
-    if (kind === 'boulder') {                                                        // weathered and lumpy, narrower at the foot
-      const out = [[-0.62, 0], [-0.98, 0.3], [-0.86, 0.66], [-0.42, 0.82 + r(3) * 0.18], [0.1, 0.9], [0.5, 0.78 + r(4) * 0.2], [0.92, 0.52], [0.98, 0.24], [0.68, 0]];
-      p.shape(out.map(([x, y]) => [x * w, y * h]), SNOW, INK);
-      p.shape([[w * 0.5, h * (0.7 + r(4) * 0.12)], [w * 0.88, h * 0.5], [w * 0.92, h * 0.24], [w * 0.66, h * 0.04], [w * 0.4, h * 0.04], [w * 0.62, h * 0.34]], INK);
-      if (p.s * h > 20) p.stroke([[-w * 0.5, h * 0.42], [-w * 0.1, h * 0.56], [w * 0.14, h * 0.5]], INK);
+    if (kind === 'boulder') {                                                        // weathered stones, no two alike
+      // [left, right] outlines from the foot up and over: a leaning flag, a broad shouldered block, a thin uneven pillar
+      const form = Math.floor(r(9) * 3), tip = (r(3) - 0.5) * 0.3;
+      const out = [
+        [[-0.6, 0], [-0.74, 0.46], [-0.5, 0.9], [-0.2, 1.04], [0.62, 0.76], [0.8, 0.4], [0.66, 0]],
+        [[-0.84, 0], [-0.96, 0.34], [-0.7, 0.7], [-0.04, 0.78], [0.34, 0.92], [0.78, 0.8], [0.94, 0.3], [0.8, 0]],
+        [[-0.42, 0], [-0.52, 0.5], [-0.34, 0.82], [0.12, 1.14], [0.42, 0.98], [0.36, 0.56], [0.52, 0]]
+      ][form].map(([x, y], i) => [(x + (hash(i, Math.floor(k * 9973), 58) - 0.5) * 0.18 + y * tip) * w, y * h]);
+      p.shape(out, SNOW, INK);
+      const n = out.length, side = out[n - 2], foot = out[n - 1], crown = out[n - 3];
+      p.shape([crown, side, foot, [foot[0] * 0.5, 0], [side[0] * 0.55, side[1] * 0.9]], INK);   // the shaded side
+      if (p.s * h > 20) p.stroke([[-w * 0.36, h * 0.3], [-w * 0.14, h * 0.5], [-w * 0.2, h * 0.64]], INK);
       return;
     }
     const lift = ([x, y]) => [x + lean * y / h, y], face = [[-w, 0], ...top.map(lift), [w, 0]];

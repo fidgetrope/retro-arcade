@@ -21,7 +21,7 @@ All the code is in `js/frostmarch.js`.
 
 ## Hallowed ground
 
-Five places where stones, an old yew and hawthorns stand near together. They are meant to matter in the game,
+Five places where stones, an old yew, hawthorns and a mere lie near together. They are meant to matter in the game,
 with some magical or sacred quality still to be decided. For now they are only named as hallowed ground and ringed on the map.
 
 ## The two views
